@@ -35,6 +35,14 @@ pub fn build_cli() -> Command {
                 .action(ArgAction::Set)
                 .value_parser(value_parser!(Shell)),
         )
+        .arg(
+            Arg::new("verbose")
+                .short('v')
+                .long("verbose")
+                .help("Show each step (-vv also shows every tmux command)")
+                .action(ArgAction::Count)
+                .global(true),
+        )
 }
 
 #[must_use]
@@ -76,13 +84,6 @@ fn open_command() -> Command {
                 .num_args(1..=4)
                 .default_value("all"),
         )
-        .arg(
-            Arg::new("verbose")
-                .short('v')
-                .long("verbose")
-                .help("Use verbose output")
-                .action(ArgAction::SetTrue),
-        )
 }
 
 fn frecency_command() -> Command {
@@ -90,6 +91,7 @@ fn frecency_command() -> Command {
         .visible_alias("f")
         .about("Work with the frecency data")
         .arg_required_else_help(true)
+        .subcommand_required(true)
         .subcommand(
             Command::new("new")
                 .visible_alias("n")
@@ -175,6 +177,7 @@ fn config_command() -> Command {
     Command::new("config")
         .about("Work with the configuration")
         .arg_required_else_help(true)
+        .subcommand_required(true)
         .subcommand(Command::new("example").about("Print an example config file"))
 }
 
@@ -261,6 +264,41 @@ mod tests {
         }
     }
 
+    mod verbose {
+        use super::*;
+
+        #[test]
+        fn counts_occurrences() {
+            for (args, expected) in [
+                (vec!["open"], 0),
+                (vec!["-v", "open"], 1),
+                (vec!["open", "-v"], 1),
+                (vec!["open", "-vv"], 2),
+                (vec!["-vv", "kill"], 2),
+            ] {
+                assert_eq!(
+                    parse(&args).unwrap().get_count("verbose"),
+                    expected,
+                    "{args:?}"
+                );
+            }
+        }
+
+        #[test]
+        fn works_with_every_command() {
+            for args in [
+                vec!["open", "-v"],
+                vec!["kill", "-v"],
+                vec!["kill-all", "-v"],
+                vec!["startup", "-v"],
+                vec!["frecency", "list", "-v"],
+                vec!["config", "example", "-v"],
+            ] {
+                assert!(parse(&args).is_ok(), "{args:?}");
+            }
+        }
+    }
+
     mod open {
         use super::*;
 
@@ -308,10 +346,10 @@ mod tests {
 
         #[test]
         fn verbose_is_off_unless_given() {
-            for (args, expected) in [(vec!["open"], false), (vec!["open", "-v"], true)] {
+            for (args, expected) in [(vec!["open"], 0), (vec!["open", "-v"], 1)] {
                 let matches = parse(&args).unwrap();
                 let open = matches.subcommand_matches("open").unwrap();
-                assert_eq!(open.get_flag("verbose"), expected, "{args:?}");
+                assert_eq!(open.get_count("verbose"), expected, "{args:?}");
             }
         }
 
@@ -397,6 +435,14 @@ mod tests {
             assert!(parse(&["frecency", "add"]).is_ok());
         }
 
+        #[test]
+        fn verbose_alone_requires_subcommand() {
+            assert_eq!(
+                parse(&["frecency", "-v"]).unwrap_err().kind(),
+                ErrorKind::MissingSubcommand
+            );
+        }
+
         #[proptest]
         fn every_name_accepts_valid_names(#[strategy("[^.:\\s-][^.:]{0,10}")] name: String) {
             for args in [
@@ -447,6 +493,14 @@ mod tests {
             let matches = parse(&["config", "example"]).unwrap();
             let config = matches.subcommand_matches("config").unwrap();
             assert_eq!(config.subcommand_name(), Some("example"));
+        }
+
+        #[test]
+        fn verbose_alone_requires_subcommand() {
+            assert_eq!(
+                parse(&["config", "-v"]).unwrap_err().kind(),
+                ErrorKind::MissingSubcommand
+            );
         }
     }
 }

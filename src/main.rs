@@ -18,6 +18,16 @@ use rost_sessionizer::{
 fn main() -> Result<()> {
     let args = build_cli().get_matches();
 
+    env_logger::Builder::new()
+        .filter_level(match args.get_count("verbose") {
+            0 => log::LevelFilter::Warn,
+            1 => log::LevelFilter::Info,
+            _ => log::LevelFilter::Debug,
+        })
+        .format_timestamp(None)
+        .parse_default_env()
+        .init();
+
     if let Some(generator) = args.get_one::<Shell>("generator").copied() {
         let mut cmd = build_cli();
         print_completions(generator, &mut cmd);
@@ -55,6 +65,7 @@ fn main() -> Result<()> {
             frecency::frecency(sub_matches)
                 .context("Error while managing the frecency database")?;
         }
+        None => build_cli().print_help()?,
         e => unreachable!("Should be unreachable!: {:?}", e),
     }
 

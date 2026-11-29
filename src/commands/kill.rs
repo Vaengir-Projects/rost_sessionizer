@@ -1,17 +1,15 @@
-//!
-//! # Kill session handler
-//!
-//! This module handles the logic to kill current or all sessions.
+//! The `kill` and `kill-all` subcommands.
 
 use crate::{config, utils::tmux};
 use anyhow::{Context, Result};
 use log::info;
 
-/// Kills the session the user is currently attached to.
+/// Switches the client to the default session and kills the session this was called from. The
+/// default session itself is never killed; tmux shows a message instead.
 ///
 /// # Errors
 ///
-/// Returns `io::Error` if any of the tmux commands fail.
+/// Returns an error outside of tmux or if a tmux command fails.
 pub fn kill_current_session() -> Result<()> {
     let default_session = config::default_session();
     // Must run before switching: afterwards the client is in the default session.
@@ -35,11 +33,11 @@ pub fn kill_current_session() -> Result<()> {
     Ok(())
 }
 
-/// Kills all sessions except the default session.
+/// Switches the client to the default session and kills every other session.
 ///
 /// # Errors
 ///
-/// Returns `io::Error` if any of the tmux commands fail.
+/// Returns an error if a tmux command fails, e.g. outside of tmux.
 pub fn kill_all_sessions() -> Result<()> {
     let default_session = config::default_session();
 

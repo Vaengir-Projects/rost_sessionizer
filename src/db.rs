@@ -227,8 +227,12 @@ pub(crate) fn modify(
 }
 
 pub(crate) fn remove(conn: &Connection, name: &SessionName) -> Result<()> {
-    conn.execute("DELETE FROM visits WHERE name = ?1", params![name])
+    let changed = conn
+        .execute("DELETE FROM visits WHERE name = ?1", params![name])
         .context("Error executing sql statement to remove entry from the frecency database")?;
+    if changed == 0 {
+        bail!("Error: No entry named '{name}' found");
+    }
 
     Ok(())
 }
@@ -532,9 +536,10 @@ mod tests {
         }
 
         #[test]
-        fn missing_entry_is_silent() {
+        fn reports_missing_entry() {
             let conn = memory_db();
-            assert!(remove(&conn, &SessionName::new("api")).is_ok());
+            let error = remove(&conn, &SessionName::new("api")).unwrap_err();
+            assert!(format!("{error:#}").contains("No entry named 'api'"));
         }
     }
 

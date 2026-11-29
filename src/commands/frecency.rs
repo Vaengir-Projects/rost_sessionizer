@@ -34,10 +34,7 @@ fn new(sub_matches: &ArgMatches) -> Result<()> {
     let path = sub_matches
         .get_one::<PathBuf>("path")
         .context("Error getting the path value from the input")?;
-    let absolute_path = path
-        .canonicalize()
-        .context("Error canonicalizing the given path")?;
-    let dir = Dir::from((name.clone(), absolute_path, None));
+    let dir = Dir::try_from((name.clone(), path.as_path()))?;
 
     let conn = db::open().context("Error getting database connection")?;
 

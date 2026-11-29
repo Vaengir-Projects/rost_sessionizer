@@ -30,19 +30,12 @@ impl Dir {
 
     pub(crate) fn configured(entry: &Path) -> Result<Self> {
         let check = || -> Result<Self> {
-            if entry.as_os_str().is_empty() {
-                bail!("empty entry");
-            }
-            let path = entry.canonicalize()?;
-            if !path.is_dir() {
-                bail!("not a directory");
-            }
+            let path = usable_path(entry)?;
             let name = path
                 .file_name()
                 .context("has no name")?
                 .to_string_lossy()
                 .into_owned();
-            path.read_dir()?;
 
             Ok(Self::from((SessionName::new(&name), path, None)))
         };
@@ -59,6 +52,17 @@ impl From<(SessionName, PathBuf, Option<f64>)> for Dir {
             rank,
             has_session: false,
         }
+    }
+}
+
+impl TryFrom<(SessionName, &Path)> for Dir {
+    type Error = anyhow::Error;
+
+    fn try_from((name, entry): (SessionName, &Path)) -> Result<Self> {
+        let path =
+            usable_path(entry).with_context(|| format!("Can't use '{}'", entry.display()))?;
+
+        Ok(Self::from((name, path, None)))
     }
 }
 
@@ -118,6 +122,19 @@ impl HashMapExtend for Dirs {
 
         sorted_vec
     }
+}
+
+fn usable_path(entry: &Path) -> Result<PathBuf> {
+    if entry.as_os_str().is_empty() {
+        bail!("empty entry");
+    }
+    let path = entry.canonicalize()?;
+    if !path.is_dir() {
+        bail!("not a directory");
+    }
+    path.read_dir()?;
+
+    Ok(path)
 }
 
 #[cfg(test)]
@@ -384,6 +401,32 @@ mod tests {
             let dir = Dir::configured(&path).unwrap();
             prop_assert_eq!(dir.name, SessionName::new(&name));
             prop_assert_eq!(dir.path, path.canonicalize().unwrap());
+        }
+    }
+
+    mod try_from {
+        use super::*;
+        use std::fs;
+        use tempfile::TempDir;
+
+        #[test]
+        fn keeps_given_name() {
+            let tmp = TempDir::new().unwrap();
+            let target = tmp.path().join("symbols-outline.nvim");
+            fs::create_dir(&target).unwrap();
+
+            let dir = Dir::try_from((SessionName::new("plugin"), target.as_path())).unwrap();
+            assert_eq!(dir.name, SessionName::new("plugin"));
+            assert_eq!(dir.path, target.canonicalize().unwrap());
+        }
+
+        #[test]
+        fn rejects_file() {
+            let tmp = TempDir::new().unwrap();
+            let file = tmp.path().join("notes.txt");
+            fs::write(&file, "").unwrap();
+
+            assert!(Dir::try_from((SessionName::new("notes"), file.as_path())).is_err());
         }
     }
 }

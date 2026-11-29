@@ -9,9 +9,10 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use clap::ArgMatches;
+use log::info;
 use std::path::{Path, PathBuf};
 
-/// Kills the session the user is currently attached to.
+/// Manages the frecency database.
 ///
 /// # Errors
 ///
@@ -34,13 +35,11 @@ fn new(sub_matches: &ArgMatches) -> Result<()> {
     let path = sub_matches
         .get_one::<PathBuf>("path")
         .context("Error getting the path value from the input")?;
-    let absolute_path = path
-        .canonicalize()
-        .context("Error canonicalizing the given path")?;
-    let dir = Dir::from((name.clone(), absolute_path, None));
+    let dir = Dir::try_from((name.clone(), path.as_path()))?;
 
-    let conn = db::open().context("Error getting database conntection")?;
+    let conn = db::open().context("Error getting database connection")?;
 
+    info!("Adding '{}' at {}", dir.name, dir.path.display());
     db::new(&conn, &dir)
         .with_context(|| format!("Error adding dir: '{dir:#?}' to frecency database"))
 }
@@ -70,8 +69,9 @@ fn add(sub_matches: &ArgMatches) -> Result<()> {
     };
 
     let dir = Dir::from((name, path, None));
-    let conn = db::open().context("Error getting database conntection")?;
+    let conn = db::open().context("Error getting database connection")?;
 
+    info!("Adding '{}' at {}", dir.name, dir.path.display());
     db::new(&conn, &dir)
         .with_context(|| format!("Error adding dir: '{dir:#?}' to frecency database"))
 }
@@ -84,8 +84,9 @@ fn modify(sub_matches: &ArgMatches) -> Result<()> {
         .get_one::<SessionName>("new_name")
         .context("Error getting the new_name value from the input")?;
 
-    let conn = db::open().context("Error getting database conntection")?;
+    let conn = db::open().context("Error getting database connection")?;
 
+    info!("Renaming '{old_name}' to '{new_name}'");
     db::modify(&conn, old_name, new_name)
         .with_context(|| format!("Error updating entry: '{old_name}' with '{new_name}'"))
 }
@@ -95,14 +96,15 @@ fn remove(sub_matches: &ArgMatches) -> Result<()> {
         .get_one::<SessionName>("name")
         .context("Error getting the name value from the input")?;
 
-    let conn = db::open().context("Error getting database conntection")?;
+    let conn = db::open().context("Error getting database connection")?;
 
+    info!("Removing '{name}'");
     db::remove(&conn, name)
         .with_context(|| format!("Error removing entry: '{name}' from frecency database"))
 }
 
 fn list() -> Result<()> {
-    let conn = db::open().context("Error getting database conntection")?;
+    let conn = db::open().context("Error getting database connection")?;
 
     db::select_all(&conn).context("Error printing frecency database entries")?;
 

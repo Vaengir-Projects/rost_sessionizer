@@ -1,23 +1,24 @@
 use crate::{
     config,
     utils::types::{
-        dir::{Dir, Dirs},
+        dir::{Dir, Dirs, HashMapExtend as _},
         session_name::SessionName,
     },
 };
 use anyhow::{Context, Result, anyhow, bail};
 use core::fmt;
+use log::debug;
 use rusqlite::{Connection, ErrorCode, params};
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 fn now() -> Result<i64> {
     Ok(SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .context("Error getting")?
+        .context("Error getting the current time")?
         .as_secs()
         .cast_signed())
 }
@@ -33,13 +34,14 @@ fn db_path() -> Result<PathBuf> {
 
 pub(crate) fn open() -> Result<Connection> {
     let path = db_path()?;
+    debug!("Opening frecency database at {}", path.display());
     let conn = Connection::open(&path)
         .with_context(|| format!("Error opening database at {}", path.display()))?;
 
+    conn.busy_timeout(Duration::from_secs(3))
+        .context("Error setting busy timeout")?;
     conn.pragma_update(None, "journal_mode", "WAL")
         .context("Error setting pragma update")?;
-    conn.busy_timeout(std::time::Duration::from_millis(500))
-        .context("Error setting busy timeout")?;
     init(&conn)?;
 
     Ok(conn)
@@ -66,6 +68,7 @@ fn remove_stale(conn: &Connection) -> Result<()> {
 
     for (name, path) in rows {
         if matches!(Path::new(&path).try_exists(), Ok(false)) {
+            debug!("Removing stale entry '{name}' ({path})");
             conn.execute("DELETE FROM visits WHERE name = ?1", [name])?;
         }
     }
@@ -227,15 +230,22 @@ pub(crate) fn modify(
 }
 
 pub(crate) fn remove(conn: &Connection, name: &SessionName) -> Result<()> {
-    conn.execute("DELETE FROM visits WHERE name = ?1", params![name])
+    let changed = conn
+        .execute("DELETE FROM visits WHERE name = ?1", params![name])
         .context("Error executing sql statement to remove entry from the frecency database")?;
+    if changed == 0 {
+        bail!("Error: No entry named '{name}' found");
+    }
 
     Ok(())
 }
 
 /// Called when user selects a folder.
 pub(crate) fn bump(conn: &Connection, dir: &Dir) -> Result<()> {
-    if dir.name != config::default_session() {
+    if dir.name == config::default_session() {
+        debug!("Not bumping the default session");
+    } else {
+        debug!("Bumping '{}'", dir.name);
         conn.execute(
             "INSERT INTO visits (name, path, rank, last_accessed) VALUES (?1, ?2, 1, ?3)
          ON CONFLICT(name) DO UPDATE SET
@@ -259,6 +269,7 @@ pub(crate) fn age(conn: &mut Connection) -> Result<()> {
         })
         .context("Error querying for total rank values")?;
     if total > MAX_AGE {
+        debug!("Total rank {total} is above {MAX_AGE}, aging all entries");
         let factor = 0.9 * MAX_AGE / total;
         tx.execute("UPDATE visits SET rank = rank * ?1", [factor])?;
         tx.execute("DELETE FROM visits WHERE rank > 0 AND rank < 1", [])?;
@@ -273,26 +284,16 @@ pub(crate) fn scores(conn: &Connection) -> Result<Dirs> {
 }
 
 fn scores_at(conn: &Connection, now: i64) -> Result<Dirs> {
-    let mut stmt = conn.prepare(
-        "SELECT name, path,
-                rank * CASE
-                    WHEN ?1 - last_accessed < 3600   THEN 4.0
-                    WHEN ?1 - last_accessed < 86400  THEN 2.0
-                    WHEN ?1 - last_accessed < 604800 THEN 0.5
-                    ELSE 0.25
-                END AS score
-         FROM visits",
-    )?;
+    let mut dirs = Dirs::new();
+    for row in list(conn, now)? {
+        dirs.try_insert_dir(Dir::from((
+            SessionName::new(&row.name),
+            PathBuf::from(row.path),
+            Some(row.score),
+        )));
+    }
 
-    let rows = stmt.query_map([now], |r| {
-        let name: SessionName = r.get(0)?;
-        let path = PathBuf::from(r.get::<_, String>(1)?);
-        let score: f64 = r.get(2)?;
-
-        Ok((name.clone(), Dir::from((name, path, Some(score)))))
-    })?;
-
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    Ok(dirs)
 }
 
 #[cfg(test)]
@@ -532,9 +533,10 @@ mod tests {
         }
 
         #[test]
-        fn missing_entry_is_silent() {
+        fn reports_missing_entry() {
             let conn = memory_db();
-            assert!(remove(&conn, &SessionName::new("api")).is_ok());
+            let error = remove(&conn, &SessionName::new("api")).unwrap_err();
+            assert!(format!("{error:#}").contains("No entry named 'api'"));
         }
     }
 
@@ -670,23 +672,6 @@ mod tests {
             for (i, (seconds_ago, factor)) in cases.iter().enumerate() {
                 let score = scores[&SessionName::new(&format!("e{i}"))].rank;
                 assert_eq!(score, Some(10.0 * factor), "{seconds_ago} seconds ago");
-            }
-        }
-
-        #[proptest]
-        fn scores_and_list_agree(
-            #[strategy(visits())] entries: BTreeMap<String, (f64, i64, String)>,
-        ) {
-            let conn = memory_db();
-            for (name, (rank, seconds_ago, path)) in &entries {
-                insert(&conn, name, path, *rank, NOW - seconds_ago);
-            }
-            let scores = scores_at(&conn, NOW).unwrap();
-            let listed = list(&conn, NOW).unwrap();
-            prop_assert_eq!(listed.len(), scores.len());
-            for row in &listed {
-                let score = scores[&SessionName::new(&row.name)].rank;
-                prop_assert_eq!(score, Some(row.score));
             }
         }
 

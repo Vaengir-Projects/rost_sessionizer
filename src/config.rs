@@ -1,5 +1,6 @@
 use crate::utils::types::session_name::SessionName;
 use anyhow::{Context, Result};
+use log::info;
 use serde::Deserialize;
 use std::{
     env,
@@ -82,13 +83,24 @@ pub fn init() -> Result<()> {
     let home = dirs::home_dir().context("Couldn't determine the home directory")?;
     let path = file_path()?;
     let file = match fs::read_to_string(&path) {
-        Ok(text) => parse(&text).with_context(|| format!("Error parsing {}", path.display()))?,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => File::default(),
+        Ok(text) => {
+            info!("Reading config file {}", path.display());
+            parse(&text).with_context(|| format!("Error parsing {}", path.display()))?
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            info!("No config file at {}", path.display());
+            File::default()
+        }
         Err(error) => {
             return Err(error).with_context(|| format!("Error reading {}", path.display()));
         }
     };
-    let _ = CONFIG.set(resolve(file, Env::read(), &home)?);
+    let config = resolve(file, Env::read(), &home)?;
+    info!(
+        "Default session: {}, paths: {:?}, depth: {}",
+        config.default_session, config.paths, config.depth
+    );
+    let _ = CONFIG.set(config);
 
     Ok(())
 }

@@ -30,9 +30,45 @@ pub fn build_cli() -> Command {
             Arg::new("generator")
                 .short('G')
                 .long("generate")
+                .value_name("shell")
+                .help("Print the completion script for <shell> to stdout")
                 .action(ArgAction::Set)
                 .value_parser(value_parser!(Shell)),
         )
+        .arg(
+            Arg::new("verbose")
+                .short('v')
+                .long("verbose")
+                .help("Show each step (-vv also shows every tmux command)")
+                .action(ArgAction::Count)
+                .global(true),
+        )
+}
+
+#[must_use]
+pub fn completion_hint(shell: Shell) -> &'static str {
+    match shell {
+        Shell::Bash => {
+            "Save it with: rost_sessionizer -G bash > \
+            ~/.local/share/bash-completion/completions/rost_sessionizer"
+        }
+        Shell::Zsh => {
+            "Save it with: rost_sessionizer -G zsh > ~/.zfunc/_rost_sessionizer\n\
+            and add `fpath=(~/.zfunc $fpath)` before `compinit` in ~/.zshrc"
+        }
+        Shell::Fish => {
+            "Save it with: rost_sessionizer -G fish > \
+            ~/.config/fish/completions/rost_sessionizer.fish"
+        }
+        Shell::Elvish => {
+            "Load it in ~/.config/elvish/rc.elv with: eval (rost_sessionizer -G elvish | slurp)"
+        }
+        Shell::PowerShell => {
+            "Load it in $PROFILE with: \
+            rost_sessionizer -G powershell | Out-String | Invoke-Expression"
+        }
+        _ => "Save it where your shell loads completion scripts from",
+    }
 }
 
 fn open_command() -> Command {
@@ -45,15 +81,8 @@ fn open_command() -> Command {
                 .help("Configure what should be searchable from the given directories")
                 .action(ArgAction::Set)
                 .value_parser(value_parser!(SearchMode))
-                .num_args(0..=4)
+                .num_args(1..=4)
                 .default_value("all"),
-        )
-        .arg(
-            Arg::new("verbose")
-                .short('v')
-                .long("verbose")
-                .help("Use verbose output")
-                .action(ArgAction::SetTrue),
         )
 }
 
@@ -62,6 +91,7 @@ fn frecency_command() -> Command {
         .visible_alias("f")
         .about("Work with the frecency data")
         .arg_required_else_help(true)
+        .subcommand_required(true)
         .subcommand(
             Command::new("new")
                 .visible_alias("n")
@@ -147,24 +177,18 @@ fn config_command() -> Command {
     Command::new("config")
         .about("Work with the configuration")
         .arg_required_else_help(true)
+        .subcommand_required(true)
         .subcommand(Command::new("example").about("Print an example config file"))
 }
 
-/// Function to create output for bash completion
+/// Function to create output for <shell> completion
 pub fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
-    println!(
-        "-----------------------------------------------------------------------------------------------------"
-    );
     generate(
         generator,
         cmd,
         cmd.get_name().to_string(),
         &mut io::stdout(),
     );
-    println!(
-        "-----------------------------------------------------------------------------------------------------"
-    );
-    println!("Copy everything between the lines into the corresponding dir for the shell you use.");
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -228,6 +252,51 @@ mod tests {
                 ErrorKind::InvalidValue
             );
         }
+
+        #[test]
+        fn every_shell_has_hint_naming_it() {
+            for shell in Shell::value_variants() {
+                assert!(
+                    completion_hint(*shell).contains(&format!("-G {shell}")),
+                    "{shell}"
+                );
+            }
+        }
+    }
+
+    mod verbose {
+        use super::*;
+
+        #[test]
+        fn counts_occurrences() {
+            for (args, expected) in [
+                (vec!["open"], 0),
+                (vec!["-v", "open"], 1),
+                (vec!["open", "-v"], 1),
+                (vec!["open", "-vv"], 2),
+                (vec!["-vv", "kill"], 2),
+            ] {
+                assert_eq!(
+                    parse(&args).unwrap().get_count("verbose"),
+                    expected,
+                    "{args:?}"
+                );
+            }
+        }
+
+        #[test]
+        fn works_with_every_command() {
+            for args in [
+                vec!["open", "-v"],
+                vec!["kill", "-v"],
+                vec!["kill-all", "-v"],
+                vec!["startup", "-v"],
+                vec!["frecency", "list", "-v"],
+                vec!["config", "example", "-v"],
+            ] {
+                assert!(parse(&args).is_ok(), "{args:?}");
+            }
+        }
     }
 
     mod open {
@@ -249,8 +318,8 @@ mod tests {
         }
 
         #[test]
-        fn search_without_value_is_empty() {
-            assert_eq!(search_modes(&["open", "-s"]), []);
+        fn search_requires_value() {
+            assert!(parse(&["open", "-s"]).is_err());
         }
 
         #[test]
@@ -277,10 +346,10 @@ mod tests {
 
         #[test]
         fn verbose_is_off_unless_given() {
-            for (args, expected) in [(vec!["open"], false), (vec!["open", "-v"], true)] {
+            for (args, expected) in [(vec!["open"], 0), (vec!["open", "-v"], 1)] {
                 let matches = parse(&args).unwrap();
                 let open = matches.subcommand_matches("open").unwrap();
-                assert_eq!(open.get_flag("verbose"), expected, "{args:?}");
+                assert_eq!(open.get_count("verbose"), expected, "{args:?}");
             }
         }
 
@@ -366,6 +435,14 @@ mod tests {
             assert!(parse(&["frecency", "add"]).is_ok());
         }
 
+        #[test]
+        fn verbose_alone_requires_subcommand() {
+            assert_eq!(
+                parse(&["frecency", "-v"]).unwrap_err().kind(),
+                ErrorKind::MissingSubcommand
+            );
+        }
+
         #[proptest]
         fn every_name_accepts_valid_names(#[strategy("[^.:\\s-][^.:]{0,10}")] name: String) {
             for args in [
@@ -416,6 +493,14 @@ mod tests {
             let matches = parse(&["config", "example"]).unwrap();
             let config = matches.subcommand_matches("config").unwrap();
             assert_eq!(config.subcommand_name(), Some("example"));
+        }
+
+        #[test]
+        fn verbose_alone_requires_subcommand() {
+            assert_eq!(
+                parse(&["config", "-v"]).unwrap_err().kind(),
+                ErrorKind::MissingSubcommand
+            );
         }
     }
 }

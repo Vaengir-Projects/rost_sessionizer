@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use clap_complete::Shell;
 use rost_sessionizer::{
     commands::{
-        cli::{SearchMode, build_cli, print_completions},
+        cli::{SearchMode, build_cli, completion_hint, print_completions},
         frecency, kill, open, startup,
     },
     config,
@@ -18,11 +18,22 @@ use rost_sessionizer::{
 fn main() -> Result<()> {
     let args = build_cli().get_matches();
 
+    env_logger::Builder::new()
+        .filter_level(match args.get_count("verbose") {
+            0 => log::LevelFilter::Warn,
+            1 => log::LevelFilter::Info,
+            _ => log::LevelFilter::Debug,
+        })
+        .format_timestamp(None)
+        .parse_default_env()
+        .init();
+
     if let Some(generator) = args.get_one::<Shell>("generator").copied() {
         let mut cmd = build_cli();
-        eprintln!("Generating completion file for {generator}...");
         print_completions(generator, &mut cmd);
-        println!("Generated bash completion script");
+        eprintln!("Generated {generator} completion script");
+        eprintln!("{}", completion_hint(generator));
+
         return Ok(());
     }
 
@@ -54,6 +65,7 @@ fn main() -> Result<()> {
             frecency::frecency(sub_matches)
                 .context("Error while managing the frecency database")?;
         }
+        None => build_cli().print_help()?,
         e => unreachable!("Should be unreachable!: {:?}", e),
     }
 

@@ -30,9 +30,37 @@ pub fn build_cli() -> Command {
             Arg::new("generator")
                 .short('G')
                 .long("generate")
+                .value_name("shell")
+                .help("Print the completion script for <shell> to stdout")
                 .action(ArgAction::Set)
                 .value_parser(value_parser!(Shell)),
         )
+}
+
+#[must_use]
+pub fn completion_hint(shell: Shell) -> &'static str {
+    match shell {
+        Shell::Bash => {
+            "Save it with: rost_sessionizer -G bash > \
+            ~/.local/share/bash-completion/completions/rost_sessionizer"
+        }
+        Shell::Zsh => {
+            "Save it with: rost_sessionizer -G zsh > ~/.zfunc/_rost_sessionizer\n\
+            and add `fpath=(~/.zfunc $fpath)` before `compinit` in ~/.zshrc"
+        }
+        Shell::Fish => {
+            "Save it with: rost_sessionizer -G fish > \
+            ~/.config/fish/completions/rost_sessionizer.fish"
+        }
+        Shell::Elvish => {
+            "Load it in ~/.config/elvish/rc.elv with: eval (rost_sessionizer -G elvish | slurp)"
+        }
+        Shell::PowerShell => {
+            "Load it in $PROFILE with: \
+            rost_sessionizer -G powershell | Out-String | Invoke-Expression"
+        }
+        _ => "Save it where your shell loads completion scripts from",
+    }
 }
 
 fn open_command() -> Command {
@@ -150,21 +178,14 @@ fn config_command() -> Command {
         .subcommand(Command::new("example").about("Print an example config file"))
 }
 
-/// Function to create output for bash completion
+/// Function to create output for <shell> completion
 pub fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
-    println!(
-        "-----------------------------------------------------------------------------------------------------"
-    );
     generate(
         generator,
         cmd,
         cmd.get_name().to_string(),
         &mut io::stdout(),
     );
-    println!(
-        "-----------------------------------------------------------------------------------------------------"
-    );
-    println!("Copy everything between the lines into the corresponding dir for the shell you use.");
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -227,6 +248,16 @@ mod tests {
                 parse(&["-G", "cmd"]).unwrap_err().kind(),
                 ErrorKind::InvalidValue
             );
+        }
+
+        #[test]
+        fn every_shell_has_hint_naming_it() {
+            for shell in Shell::value_variants() {
+                assert!(
+                    completion_hint(*shell).contains(&format!("-G {shell}")),
+                    "{shell}"
+                );
+            }
         }
     }
 

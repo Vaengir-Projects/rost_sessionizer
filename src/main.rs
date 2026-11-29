@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use clap_complete::Shell;
 use rost_sessionizer::{
     commands::{
-        cli::{SearchMode, build_cli, print_completions},
+        cli::{SearchMode, build_cli, completion_hint, print_completions},
         frecency, kill, open, startup,
     },
     config,
@@ -20,9 +20,10 @@ fn main() -> Result<()> {
 
     if let Some(generator) = args.get_one::<Shell>("generator").copied() {
         let mut cmd = build_cli();
-        eprintln!("Generating completion file for {generator}...");
         print_completions(generator, &mut cmd);
-        println!("Generated bash completion script");
+        eprintln!("Generated {generator} completion script");
+        eprintln!("{}", completion_hint(generator));
+
         return Ok(());
     }
 

@@ -77,8 +77,8 @@ rost_sessionizer startup
 ```
 
 Creates the default session (two shell windows in your home directory) if it isn't running yet. Outside of tmux it
-attaches to it, inside tmux it switches to it. See [tmux Integration](#tmux-integration) for starting it with every
-new terminal. <!-- TODO: Check <2026-11-29> -->
+attaches to it, inside tmux it switches to it. See [Example Tmux Setup](#example-tmux-setup) for starting it with every
+new terminal.
 
 ### Frecency
 
@@ -128,3 +128,88 @@ Options:
 ```
 
 `rost_sessionizer <command> --help` shows the options of each command.
+
+## Configuration
+
+Settings are read from `config.toml` in the config directory:
+- Linux: `$XDG_CONFIG_HOME/rost_sessionizer/config.toml`, otherwise `~/.config/rost_sessionizer/config.toml`
+- macOS: `~/Library/Application Support/rost_sessionizer/config.toml`
+
+`rost_sessionizer config example` prints an example to start from.
+
+| Setting           | Environment variable              | Default   | Meaning                                                   |
+| ----------------- | --------------------------------- | --------- | --------------------------------------------------------- |
+| `default_session` | `DEFAULT_SESSION`                 | `Default` | Session that `startup` creates and `kill` switches to     |
+| `paths`           | `SESSIONIZER_PATHS`, split by `:` | none      | Directories to search, `~` stands for the home directory  |
+| `depth`           | `SESSIONIZER_DEPTH`               | `1`       | Directory levels searched below each path                 |
+| `windows`         | -                                 | one shell | Windows and panes of new sessions, see below              |
+
+Environment variables take precedence over the file. The search stops at repos and skips hidden directories, unless a
+hidden directory is configured itself. Entries are named after their directory; names that occur more than once get
+their parent directory (`work/api`, `personal/api`), worktrees are named `<repo>/<worktree>`.
+
+### Layout of New Sessions
+
+New sessions get a single shell unless `windows` describes their layout:
+
+```toml
+[[windows]]
+name = "Neovim"
+panes = ["nvim"]
+
+[[windows]]
+name = "Dev"
+layout = "main-vertical"
+panes = ["", "cargo watch -x test"]
+```
+
+Every pane runs its command in the project directory and falls back to a shell when the command exits, `""` starts just
+a shell. With several panes, set a `layout`: `even-horizontal`, `even-vertical`, `main-horizontal`, `main-vertical` or
+`tiled`. After opening, the first window and its first pane are active.
+
+## Example Tmux Setup
+
+`rost_sessionizer` works from any shell as it is. The following section shows how I set up my environment to work with
+this tool. Everything is entirely optional.
+
+### Tmux Keybinds
+
+Keybinds, e.g. in `~/.tmux.conf`:
+
+```tmux
+# Used the most, either for switching between existing sessions or to open frequently used ones.
+bind-key f new-window "rost_sessionizer open -s frecency || { printf 'Press Enter to close'; read -r dummy; }"
+# Used to open sessions for paths not yet in the frecency database, e.g. a new worktree
+bind-key C-f new-window "rost_sessionizer open -s all || { printf 'Press Enter to close'; read -r dummy; }"
+# Used to kill the current session, mostly after work there is done.
+bind-key C-c new-window "rost_sessionizer kill"
+# Used to kill all sessions except the default one, mostly to start from a clean slate.
+bind-key C-a new-window "rost_sessionizer kill-all"
+```
+
+A tmux window created with `new-window` closes as soon as its command exits, so error messages disappear with it. The
+`|| { printf 'Press Enter to close'; read -r dummy; }` keeps the window open after an error until Enter is pressed (in
+bash or zsh).
+
+Starting every new terminal in the default session, e.g. in `~/.bashrc` or `~/.zshrc`:
+
+```sh
+if command -v tmux >/dev/null && [ -z "${TMUX}" ]; then
+  rost_sessionizer startup
+fi
+```
+
+## Debugging
+
+`-v` shows each step a command takes, `-vv` also every tmux command, the fzf call and database details. The output goes
+to stderr, so it can be kept while fzf or tmux take over the terminal:
+
+```sh
+rost_sessionizer -vv open 2>/tmp/rost_sessionizer.log
+```
+
+`RUST_LOG` overrides the level, e.g. `RUST_LOG=rost_sessionizer::utils::tmux=debug` for only the tmux commands.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

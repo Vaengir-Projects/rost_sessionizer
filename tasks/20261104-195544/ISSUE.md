@@ -71,7 +71,7 @@ The flag is parsed into `_verbose` and never used.
 # L8: Duplicated or Wasted Work
 
 - `get_directories` and `get_repos` are identical apart from the `.git` check (`commands/open.rs:102-150`).
-- In `all` mode, the configured paths are read and canonicalized three times per `open`.
+- ~~In `all` mode, the configured paths are read and canonicalized three times per `open`.~~ Fixed in #20261104-195203.
 - The score SQL `CASE` is written twice, in `list` and in `scores` (`db.rs:111-121`, `:291-300`).
 - ~~`existing_session_names()` runs twice per `open` (`commands/open.rs:28`, `:242`).~~ Fixed in #20261104-193829.
 - ~~`config::default_session()` runs in every sort comparison, reading an environment variable and allocating a string
@@ -80,3 +80,18 @@ The flag is parsed into `_verbose` and never used.
   (`utils/mod.rs`, `get_client_terminal_size`).~~ Fixed in #20261104-193619.
 - ~~`existing_session_names` does `.context(…).unwrap()`, so the context is pointless and an unexpected line panics
   (`utils/tmux.rs:83-84`).~~ Fixed in #20261104-193619.
+
+# Fix
+
+- L1: `open` also works outside tmux: without a running server it starts with no sessions, and after the selection
+  it attaches instead of switching. The frecency update happens before switching or attaching.
+- L2: The busy timeout is set before the WAL pragma and raised to 3s.
+- L3: `-G <shell>` writes only the completion script to stdout. stderr names the shell and where the script has to go,
+  `--help` explains the flag.
+- L4: `--search` needs at least one value.
+- L5: `-v`/`--verbose` works with every command: `-v` logs each step, `-vv` also every tmux command, the fzf call and
+  database details. The output goes to stderr, `RUST_LOG` can override the level.
+- L6: `frecency rm` reports a missing entry, `frecency new` only accepts readable directories.
+- L7: Fixed the doc comments of `frecency()` and `startup()`, "conntection" and the context in `now()`.
+- L8: The frecency scores come from a single query. `get_directories` and `get_repos` stay separate on purpose, as two
+  short functions with clear names.

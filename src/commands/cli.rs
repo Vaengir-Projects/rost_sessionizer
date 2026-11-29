@@ -1,14 +1,14 @@
+//! The command line definition, built with clap.
 //!
-//! # CLI argument handler
-//!
-//! This module handles the CLI arguments using clap.
+//! Besides the subcommands, the top level has `-G <shell>` for shell completions and the global
+//! `-v` for verbose output.
 
 use crate::utils::types::session_name::SessionName;
 use clap::{Arg, ArgAction, Command, ValueEnum, ValueHint, crate_version, value_parser};
 use clap_complete::{Generator, Shell, generate};
 use std::{io, path::PathBuf};
 
-/// Function to create the CLI structure using clap
+/// Builds the clap [`Command`] for `rost_sessionizer` with all subcommands and global options.
 #[must_use]
 pub fn build_cli() -> Command {
     Command::new("rost_sessionizer")
@@ -45,6 +45,7 @@ pub fn build_cli() -> Command {
         )
 }
 
+/// Explains where the completion script for `shell` has to be saved.
 #[must_use]
 pub fn completion_hint(shell: Shell) -> &'static str {
     match shell {
@@ -181,7 +182,7 @@ fn config_command() -> Command {
         .subcommand(Command::new("example").about("Print an example config file"))
 }
 
-/// Function to create output for <shell> completion
+/// Writes the completion script for `generator` to stdout.
 pub fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
     generate(
         generator,
@@ -191,12 +192,18 @@ pub fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
     );
 }
 
+/// What `open --search` looks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum SearchMode {
+    /// All of the modes below.
     All,
+    /// Directories that aren't git repositories.
     Dirs,
+    /// Git repositories.
     Repos,
+    /// Git repositories and their worktrees.
     Worktrees,
+    /// Entries from the frecency database.
     Frecency,
 }
 

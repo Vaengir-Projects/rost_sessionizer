@@ -8,6 +8,7 @@ use crate::{
     utils::{tmux, types::session_name::SessionName},
 };
 use anyhow::{Context, Result};
+use log::info;
 use std::env;
 
 /// Starts tmux with the default session.
@@ -23,11 +24,13 @@ pub fn startup() -> Result<()> {
                 format!("Error checking if default session '{default_session}' exists")
             })?;
         if default_session_exists {
+            info!("Default session '{default_session}' is already running");
             tmux::tmux_display_message(&format!(
                 "The default session '{default_session}' is already running"
             ))
             .context("Error sending 'Default session already running' notification")?;
         } else {
+            info!("Creating default session '{default_session}' and switching to it");
             create_default_session(&default_session)
                 .with_context(|| format!("Error creating default session '{default_session}'"))?;
             tmux::tmux_switch_client(&default_session).with_context(|| {
@@ -35,6 +38,7 @@ pub fn startup() -> Result<()> {
             })?;
         }
     } else {
+        info!("Creating default session '{default_session}' and attaching to it");
         create_default_session(&default_session)
             .with_context(|| format!("Error creating default session '{default_session}'"))?;
         tmux::tmux_command_without_output(&[

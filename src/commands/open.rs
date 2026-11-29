@@ -17,6 +17,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail};
 use clap::parser::ValuesRef;
+use log::{debug, info};
 use std::{
     cell::OnceCell,
     collections::{HashMap, HashSet},
@@ -37,7 +38,9 @@ pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
 
     let mut possible_selections: Dirs = HashMap::new();
 
-    for session in tmux::existing_sessions().context("Error getting existing sessions")? {
+    let existing_sessions = tmux::existing_sessions().context("Error getting existing sessions")?;
+    info!("{} running sessions", existing_sessions.len());
+    for session in existing_sessions {
         possible_selections.try_insert_dir(session);
     }
 
@@ -66,8 +69,22 @@ pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
             Err(error) => warnings.push(format!("{error:#}")),
         }
     }
+    info!("{} usable configured folders", configured_dirs.len());
+    for warning in &warnings {
+        info!("{warning}");
+    }
     let discovered = OnceCell::new();
-    let discovered_dirs = || discovered.get_or_init(|| discover(&configured_dirs, config::depth()));
+    let discovered_dirs = || {
+        discovered.get_or_init(|| {
+            let found = discover(&configured_dirs, config::depth());
+            info!(
+                "Found {} folders up to depth {}",
+                found.len(),
+                config::depth()
+            );
+            found
+        })
+    };
 
     let search_modes: Vec<SearchMode> = search_modes.copied().collect();
     let sources: [(SearchMode, &dyn Fn() -> Result<Dirs>); 4] = [
@@ -82,19 +99,25 @@ pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
     ];
     for (mode, load) in sources {
         if search_modes.contains(&SearchMode::All) || search_modes.contains(&mode) {
-            possible_selections.try_extend(load()?);
+            let dirs = load()?;
+            info!("{mode:?}: {} entries", dirs.len());
+            possible_selections.try_extend(dirs);
         }
     }
 
     let Some(selected) = select_via_fzf(&possible_selections.sort(), &warnings)
         .context("Error selecting new or existing session")?
     else {
+        info!("Nothing selected");
         return Ok(());
     };
 
     let existing_session = tmux::tmux_session_exists(&selected.name)
         .with_context(|| format!("Error checking if session '{}' exists", selected.name))?;
-    if !existing_session {
+    if existing_session {
+        info!("Session '{}' is already running", selected.name);
+    } else {
+        info!("Creating session '{}'", selected.name);
         tmux::create_tmux_session(&selected).context("Error creating new tmux session")?;
     }
 
@@ -117,8 +140,12 @@ fn discover(configured_dirs: &[Dir], depth: usize) -> Vec<Dir> {
                 entry.depth() == 0 || !entry.file_name().to_string_lossy().starts_with('.')
             });
         while let Some(entry) = walk.next() {
-            let Ok(entry) = entry else {
-                continue;
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    debug!("Skipping {error}");
+                    continue;
+                }
             };
             if !entry.file_type().is_dir() {
                 continue;
@@ -229,6 +256,10 @@ fn select_via_fzf(possible_selections: &[Dir], warnings: &[String]) -> Result<Op
     if !warnings.is_empty() {
         command.args(["--footer", &warnings.join("\n")]);
     }
+    debug!(
+        "Running {command:?} with {} entries",
+        possible_selections.len()
+    );
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

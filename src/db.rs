@@ -7,6 +7,7 @@ use crate::{
 };
 use anyhow::{Context, Result, anyhow, bail};
 use core::fmt;
+use log::debug;
 use rusqlite::{Connection, ErrorCode, params};
 use std::{
     fs,
@@ -33,6 +34,7 @@ fn db_path() -> Result<PathBuf> {
 
 pub(crate) fn open() -> Result<Connection> {
     let path = db_path()?;
+    debug!("Opening frecency database at {}", path.display());
     let conn = Connection::open(&path)
         .with_context(|| format!("Error opening database at {}", path.display()))?;
 
@@ -66,6 +68,7 @@ fn remove_stale(conn: &Connection) -> Result<()> {
 
     for (name, path) in rows {
         if matches!(Path::new(&path).try_exists(), Ok(false)) {
+            debug!("Removing stale entry '{name}' ({path})");
             conn.execute("DELETE FROM visits WHERE name = ?1", [name])?;
         }
     }
@@ -239,7 +242,10 @@ pub(crate) fn remove(conn: &Connection, name: &SessionName) -> Result<()> {
 
 /// Called when user selects a folder.
 pub(crate) fn bump(conn: &Connection, dir: &Dir) -> Result<()> {
-    if dir.name != config::default_session() {
+    if dir.name == config::default_session() {
+        debug!("Not bumping the default session");
+    } else {
+        debug!("Bumping '{}'", dir.name);
         conn.execute(
             "INSERT INTO visits (name, path, rank, last_accessed) VALUES (?1, ?2, 1, ?3)
          ON CONFLICT(name) DO UPDATE SET
@@ -263,6 +269,7 @@ pub(crate) fn age(conn: &mut Connection) -> Result<()> {
         })
         .context("Error querying for total rank values")?;
     if total > MAX_AGE {
+        debug!("Total rank {total} is above {MAX_AGE}, aging all entries");
         let factor = 0.9 * MAX_AGE / total;
         tx.execute("UPDATE visits SET rank = rank * ?1", [factor])?;
         tx.execute("DELETE FROM visits WHERE rank > 0 AND rank < 1", [])?;

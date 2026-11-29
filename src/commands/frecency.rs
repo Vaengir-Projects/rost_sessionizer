@@ -9,6 +9,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use clap::ArgMatches;
+use log::info;
 use std::path::{Path, PathBuf};
 
 /// Manages the frecency database.
@@ -38,6 +39,7 @@ fn new(sub_matches: &ArgMatches) -> Result<()> {
 
     let conn = db::open().context("Error getting database connection")?;
 
+    info!("Adding '{}' at {}", dir.name, dir.path.display());
     db::new(&conn, &dir)
         .with_context(|| format!("Error adding dir: '{dir:#?}' to frecency database"))
 }
@@ -69,6 +71,7 @@ fn add(sub_matches: &ArgMatches) -> Result<()> {
     let dir = Dir::from((name, path, None));
     let conn = db::open().context("Error getting database connection")?;
 
+    info!("Adding '{}' at {}", dir.name, dir.path.display());
     db::new(&conn, &dir)
         .with_context(|| format!("Error adding dir: '{dir:#?}' to frecency database"))
 }
@@ -83,6 +86,7 @@ fn modify(sub_matches: &ArgMatches) -> Result<()> {
 
     let conn = db::open().context("Error getting database connection")?;
 
+    info!("Renaming '{old_name}' to '{new_name}'");
     db::modify(&conn, old_name, new_name)
         .with_context(|| format!("Error updating entry: '{old_name}' with '{new_name}'"))
 }
@@ -94,6 +98,7 @@ fn remove(sub_matches: &ArgMatches) -> Result<()> {
 
     let conn = db::open().context("Error getting database connection")?;
 
+    info!("Removing '{name}'");
     db::remove(&conn, name)
         .with_context(|| format!("Error removing entry: '{name}' from frecency database"))
 }

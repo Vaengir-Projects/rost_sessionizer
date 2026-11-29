@@ -5,6 +5,7 @@
 
 use crate::utils::types::{dir::Dir, session_name::SessionName};
 use anyhow::{Context, Result, bail};
+use log::{debug, info};
 use std::{
     env,
     path::PathBuf,
@@ -14,6 +15,7 @@ use std::{
 pub(crate) fn tmux_command_without_output(args: &[&str]) -> Result<()> {
     let mut command = Command::new("tmux");
     command.args(args);
+    debug!("Running {command:?}");
     let status = command
         .status()
         .with_context(|| format!("Error running {command:?}"))?;
@@ -28,6 +30,7 @@ pub(crate) fn tmux_command_without_output(args: &[&str]) -> Result<()> {
 pub(crate) fn tmux_command_with_output(args: &[&str]) -> Result<String> {
     let mut command = Command::new("tmux");
     command.args(args);
+    debug!("Running {command:?}");
     let output = command
         .output()
         .with_context(|| format!("Error running {command:?}"))?;
@@ -45,8 +48,10 @@ pub(crate) fn tmux_command_with_output(args: &[&str]) -> Result<String> {
 
 pub(crate) fn switch_or_attach(target_session: &SessionName) -> Result<()> {
     if inside_tmux() {
+        info!("Switching to '{target_session}'");
         tmux_switch_client(target_session)
     } else {
+        info!("Attaching to '{target_session}'");
         tmux_command_without_output(&[
             "attach-session",
             "-t",
@@ -84,6 +89,7 @@ pub(crate) fn tmux_display_message(message: &str) -> Result<()> {
 }
 
 pub(crate) fn tmux_session_exists(target_session: &SessionName) -> Result<bool> {
+    debug!("Running tmux has-session -t {}", target_session.target());
     Command::new("tmux")
         .args(["has-session", "-t", &target_session.target()])
         .stderr(Stdio::null())
@@ -123,8 +129,10 @@ pub(crate) fn existing_sessions() -> Result<Vec<Dir>> {
         match tmux_command_with_output(&["list-sessions", "-F", "#{session_name}:#{session_path}"])
         {
             Ok(output) => output,
-            // No tmux server running yet.
-            Err(_) if !inside_tmux() => return Ok(Vec::new()),
+            Err(error) if !inside_tmux() => {
+                debug!("No tmux server running: {error:#}");
+                return Ok(Vec::new());
+            }
             Err(error) => return Err(error).context("Error listing existing tmux sessions"),
         };
 

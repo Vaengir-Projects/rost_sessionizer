@@ -1,5 +1,5 @@
 use crate::utils::types::session_name::SessionName;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use log::info;
 use serde::Deserialize;
 use std::{
@@ -25,6 +25,16 @@ pub const EXAMPLE_CONFIG_FILE: &str = r##"# rost_sessionizer configuration
 
 # How many folder levels below each path get searched, the search stops at repos
 # depth = 1
+
+# Windows of new sessions, without them a new session gets a single shell. Each pane runs its
+# command and falls back to a shell when it exits, "" starts just a shell. Optional layout per
+# window: even-horizontal, even-vertical, main-horizontal, main-vertical or tiled.
+# [[windows]]
+# name = "Neovim"
+# panes = ["nvim"]
+#
+# [[windows]]
+# name = "Bash"
 "##;
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
@@ -35,6 +45,7 @@ struct Config {
     default_session: SessionName,
     paths: Vec<PathBuf>,
     depth: usize,
+    windows: Vec<Window>,
 }
 
 impl Default for Config {
@@ -43,6 +54,7 @@ impl Default for Config {
             default_session: SessionName::new(DEFAULT_SESSION),
             paths: Vec::new(),
             depth: DEFAULT_DEPTH,
+            windows: default_windows(),
         }
     }
 }
@@ -53,6 +65,7 @@ struct File {
     default_session: Option<String>,
     paths: Option<Vec<PathBuf>>,
     depth: Option<usize>,
+    windows: Option<Vec<Window>>,
 }
 
 #[derive(Debug, Default)]
@@ -71,6 +84,49 @@ impl Env {
             depth: var("SESSIONIZER_DEPTH"),
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Layout {
+    EvenHorizontal,
+    EvenVertical,
+    MainHorizontal,
+    MainVertical,
+    Tiled,
+}
+
+impl Layout {
+    pub(crate) fn as_tmux(self) -> &'static str {
+        match self {
+            Self::EvenHorizontal => "even-horizontal",
+            Self::EvenVertical => "even-vertical",
+            Self::MainHorizontal => "main-horizontal",
+            Self::MainVertical => "main-vertical",
+            Self::Tiled => "tiled",
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Window {
+    pub(crate) name: Option<String>,
+    pub(crate) layout: Option<Layout>,
+    #[serde(default = "one_shell")]
+    pub(crate) panes: Vec<String>,
+}
+
+fn one_shell() -> Vec<String> {
+    vec![String::new()]
+}
+
+fn default_windows() -> Vec<Window> {
+    vec![Window {
+        name: None,
+        layout: None,
+        panes: one_shell(),
+    }]
 }
 
 /// Reads the config file and the environment variables.
@@ -97,8 +153,11 @@ pub fn init() -> Result<()> {
     };
     let config = resolve(file, Env::read(), &home)?;
     info!(
-        "Default session: {}, paths: {:?}, depth: {}",
-        config.default_session, config.paths, config.depth
+        "Default session: {}, paths: {:?}, depth: {}, windows: {}",
+        config.default_session,
+        config.paths,
+        config.depth,
+        config.windows.len()
     );
     let _ = CONFIG.set(config);
 
@@ -115,6 +174,10 @@ pub(crate) fn paths() -> &'static [PathBuf] {
 
 pub(crate) fn depth() -> usize {
     get().depth
+}
+
+pub(crate) fn windows() -> &'static [Window] {
+    &get().windows
 }
 
 fn get() -> &'static Config {
@@ -152,6 +215,13 @@ fn resolve(file: File, env: Env, home: &Path) -> Result<Config> {
         }
         None => file.depth.unwrap_or(DEFAULT_DEPTH),
     };
+    let windows = file.windows.unwrap_or_else(default_windows);
+    if windows.is_empty() {
+        bail!("`windows` in the config file needs at least one window");
+    }
+    if windows.iter().any(|window| window.panes.is_empty()) {
+        bail!("every window in the config file needs at least one pane");
+    }
 
     Ok(Config {
         default_session: SessionName::new(&default_session),
@@ -160,6 +230,7 @@ fn resolve(file: File, env: Env, home: &Path) -> Result<Config> {
             .map(|path| expand_tilde(path, home))
             .collect(),
         depth,
+        windows,
     })
 }
 
@@ -188,6 +259,9 @@ mod tests {
                 default_session = "home"
                 paths = ["~", "/srv/code"]
                 depth = 3
+
+                [[windows]]
+                panes = ["nvim"]
                 "#,
             )
             .unwrap();
@@ -197,6 +271,11 @@ mod tests {
                     default_session: Some("home".to_owned()),
                     paths: Some(vec!["~".into(), "/srv/code".into()]),
                     depth: Some(3),
+                    windows: Some(vec![Window {
+                        name: None,
+                        layout: None,
+                        panes: vec!["nvim".to_owned()],
+                    }]),
                 }
             );
         }
@@ -241,11 +320,18 @@ mod tests {
                 default_session: Some("home".to_owned()),
                 paths: Some(vec!["/srv/code".into()]),
                 depth: Some(3),
+                windows: Some(vec![Window {
+                    name: Some("Dev".to_owned()),
+                    layout: Some(Layout::Tiled),
+                    panes: vec!["nvim".to_owned(), String::new()],
+                }]),
             };
             let config = resolve(file, Env::default(), Path::new(HOME)).unwrap();
             assert_eq!(config.default_session, SessionName::new("home"));
             assert_eq!(config.paths, [PathBuf::from("/srv/code")]);
             assert_eq!(config.depth, 3);
+            assert_eq!(config.windows.len(), 1);
+            assert_eq!(config.windows[0].name.as_deref(), Some("Dev"));
         }
 
         #[test]
@@ -254,6 +340,7 @@ mod tests {
                 default_session: Some("home".to_owned()),
                 paths: Some(vec!["/srv/code".into()]),
                 depth: Some(3),
+                ..File::default()
             };
             let env = Env {
                 default_session: Some("main".into()),
@@ -357,7 +444,7 @@ mod tests {
                 .lines()
                 .map(|line| {
                     line.strip_prefix("# ")
-                        .filter(|rest| rest.contains(" = "))
+                        .filter(|rest| rest.contains(" = ") || rest.starts_with('['))
                         .unwrap_or(line)
                 })
                 .collect::<Vec<_>>()
@@ -366,6 +453,98 @@ mod tests {
             assert!(file.default_session.is_some());
             assert!(file.paths.is_some());
             assert!(file.depth.is_some());
+            assert!(file.windows.is_some());
+        }
+    }
+
+    mod windows {
+        use super::*;
+
+        #[test]
+        fn reads_name_layout_and_panes() {
+            let file = parse(
+                r#"
+                [[windows]]
+                name = "Neovim"
+                panes = ["nvim"]
+
+                [[windows]]
+                name = "Dev"
+                layout = "main-vertical"
+                panes = ["", "cargo watch -x test"]
+                "#,
+            )
+            .unwrap();
+            assert_eq!(
+                file.windows.unwrap(),
+                [
+                    Window {
+                        name: Some("Neovim".to_owned()),
+                        layout: None,
+                        panes: vec!["nvim".to_owned()],
+                    },
+                    Window {
+                        name: Some("Dev".to_owned()),
+                        layout: Some(Layout::MainVertical),
+                        panes: vec![String::new(), "cargo watch -x test".to_owned()],
+                    },
+                ]
+            );
+        }
+
+        #[test]
+        fn panes_default_to_one_shell() {
+            let file = parse("[[windows]]\nname = \"Bash\"").unwrap();
+            assert_eq!(file.windows.unwrap()[0].panes, [String::new()]);
+        }
+
+        #[test]
+        fn layout_names_are_tmux_presets() {
+            for preset in [
+                "even-horizontal",
+                "even-vertical",
+                "main-horizontal",
+                "main-vertical",
+                "tiled",
+            ] {
+                let file = parse(&format!("[[windows]]\nlayout = \"{preset}\"")).unwrap();
+                let window = &file.windows.unwrap()[0];
+                assert_eq!(window.layout.as_ref().unwrap().as_tmux(), preset);
+            }
+        }
+
+        #[test]
+        fn rejects_unknown_layout() {
+            assert!(parse("[[windows]]\nlayout = \"diagonal\"").is_err());
+        }
+
+        #[test]
+        fn rejects_unknown_window_keys() {
+            assert!(parse("[[windows]]\ncommand = \"nvim\"").is_err());
+        }
+
+        #[test]
+        fn default_is_one_shell() {
+            let config = resolve(File::default(), Env::default(), Path::new(HOME)).unwrap();
+            assert_eq!(
+                config.windows,
+                [Window {
+                    name: None,
+                    layout: None,
+                    panes: vec![String::new()],
+                }]
+            );
+        }
+
+        #[test]
+        fn rejects_empty_windows_and_panes() {
+            for text in ["windows = []", "[[windows]]\npanes = []"] {
+                let file = parse(text).unwrap();
+                assert!(
+                    resolve(file, Env::default(), Path::new(HOME)).is_err(),
+                    "{text}"
+                );
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 # Configure layout
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: feature 0.1.0 enhancement
 

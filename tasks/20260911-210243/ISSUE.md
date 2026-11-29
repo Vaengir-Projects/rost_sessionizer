@@ -70,6 +70,7 @@ Settings are read from `config.toml` in the config directory:
 | `default_session` | `DEFAULT_SESSION`                 | `Default` | Session that `startup` creates and `kill` switches to     |
 | `paths`           | `SESSIONIZER_PATHS`, split by `:` | none      | Folders to search, `~` stands for the home directory      |
 | `depth`           | `SESSIONIZER_DEPTH`               | `1`       | Folder levels searched below each path                    |
+| `windows`         | -                                 | one shell | Windows and panes of new sessions, see below              |
 
 Environment variables take precedence over the file. The search stops at repos and skips hidden folders, unless a
 hidden folder is configured itself. Entries are named after their folder; names that occur more than once get their
@@ -77,6 +78,25 @@ parent folder (`work/api`, `personal/api`), worktrees are named `<repo>/<worktre
 
 - This should include possible keybinds and quirks with the program working in combination with tmux
   - For example: using `tmux neww` doesn't show you errors per default.
+
+### Layout of New Sessions
+
+New sessions get a single shell unless `windows` describes their layout:
+
+```toml
+[[windows]]
+name = "Neovim"
+panes = ["nvim"]
+
+[[windows]]
+name = "Dev"
+layout = "main-vertical"
+panes = ["", "cargo watch -x test"]
+```
+
+Every pane runs its command in the project folder and falls back to a shell when the command exits, `""` starts just a
+shell. With several panes, set a `layout`: `even-horizontal`, `even-vertical`, `main-horizontal`, `main-vertical` or
+`tiled`. After opening, the first window and its first pane are active.
 
 ### Debugging
 

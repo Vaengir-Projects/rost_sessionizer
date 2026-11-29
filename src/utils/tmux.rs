@@ -43,6 +43,19 @@ pub(crate) fn tmux_command_with_output(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+pub(crate) fn switch_or_attach(target_session: &SessionName) -> Result<()> {
+    if inside_tmux() {
+        tmux_switch_client(target_session)
+    } else {
+        tmux_command_without_output(&[
+            "attach-session",
+            "-t",
+            &format!("{}:^", target_session.target()),
+        ])
+        .with_context(|| format!("Error attaching to session '{target_session}'"))
+    }
+}
+
 pub(crate) fn tmux_switch_client(target_session: &SessionName) -> Result<()> {
     tmux_command_without_output(&[
         "switch-client",
@@ -79,10 +92,14 @@ pub(crate) fn tmux_session_exists(target_session: &SessionName) -> Result<bool> 
         .context("Error checking if session exists")
 }
 
+pub(crate) fn inside_tmux() -> bool {
+    env::var_os("TMUX").is_some_and(|value| !value.is_empty())
+}
+
 pub(crate) fn current_session() -> Result<SessionName> {
     // Outside tmux, `display-message` falls back to the most recently used session instead of
     // failing, which would make `kill` target a session it wasn't called from.
-    if env::var_os("TMUX").is_none_or(|v| v.is_empty()) {
+    if !inside_tmux() {
         bail!("Not running inside tmux, so there is no current session");
     }
 
@@ -103,8 +120,13 @@ fn parse_session_name(output: &str) -> Result<SessionName> {
 
 pub(crate) fn existing_sessions() -> Result<Vec<Dir>> {
     let output =
-        tmux_command_with_output(&["list-sessions", "-F", "#{session_name}:#{session_path}"])
-            .context("Error listing existing tmux sessions")?;
+        match tmux_command_with_output(&["list-sessions", "-F", "#{session_name}:#{session_path}"])
+        {
+            Ok(output) => output,
+            // No tmux server running yet.
+            Err(_) if !inside_tmux() => return Ok(Vec::new()),
+            Err(error) => return Err(error).context("Error listing existing tmux sessions"),
+        };
 
     parse_sessions(&output)
 }
@@ -123,10 +145,14 @@ fn parse_sessions(output: &str) -> Result<Vec<Dir>> {
 
 pub(crate) fn create_tmux_session(selected_session: &Dir) -> Result<()> {
     let path_str = selected_session.path.to_string_lossy();
-    let (cols, rows) = client_terminal_size().context("Error getting client terminal size")?;
+    let size = if inside_tmux() {
+        let (cols, rows) = client_terminal_size().context("Error getting client terminal size")?;
+        Some((cols.to_string(), rows.to_string()))
+    } else {
+        None
+    };
 
-    // Create Session
-    tmux_command_without_output(&[
+    let mut new_session = vec![
         "new-session",
         "-ds",
         selected_session.name.as_str(),
@@ -134,13 +160,12 @@ pub(crate) fn create_tmux_session(selected_session: &Dir) -> Result<()> {
         "Neovim",
         "-c",
         &path_str,
-        "-x",
-        &cols.to_string(),
-        "-y",
-        &rows.to_string(),
-        "nvim; exec $SHELL",
-    ])
-    .context("Error creating tmux session")?;
+    ];
+    if let Some((cols, rows)) = &size {
+        new_session.extend(["-x", cols, "-y", rows]);
+    }
+    new_session.push("nvim; exec $SHELL");
+    tmux_command_without_output(&new_session).context("Error creating tmux session")?;
     tmux_command_without_output(&[
         "new-window",
         "-t",
@@ -151,7 +176,6 @@ pub(crate) fn create_tmux_session(selected_session: &Dir) -> Result<()> {
         &path_str,
     ])
     .context("Error creating second window")?;
-    tmux_switch_client(&selected_session.name).context("Error switching back to first window")?;
 
     Ok(())
 }

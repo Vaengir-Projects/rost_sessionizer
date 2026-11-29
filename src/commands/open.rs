@@ -94,17 +94,15 @@ pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
 
     let existing_session = tmux::tmux_session_exists(&selected.name)
         .with_context(|| format!("Error checking if session '{}' exists", selected.name))?;
-
-    if existing_session {
-        tmux::tmux_switch_client(&selected.name).context("Error switching to existing session")?;
-    } else {
+    if !existing_session {
         tmux::create_tmux_session(&selected).context("Error creating new tmux session")?;
     }
 
     db::bump(&conn, &selected).context("Error updating frecency for selected Dir")?;
     db::age(&mut conn).context("Error aging frecency database")?;
+    drop(conn);
 
-    Ok(())
+    tmux::switch_or_attach(&selected.name).context("Error switching to the selected session")
 }
 
 fn discover(configured_dirs: &[Dir], depth: usize) -> Vec<Dir> {

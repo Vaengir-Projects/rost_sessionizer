@@ -45,7 +45,7 @@ fn open_command() -> Command {
                 .help("Configure what should be searchable from the given directories")
                 .action(ArgAction::Set)
                 .value_parser(value_parser!(SearchMode))
-                .num_args(0..=4)
+                .num_args(1..=4)
                 .default_value("all"),
         )
         .arg(
@@ -249,8 +249,8 @@ mod tests {
         }
 
         #[test]
-        fn search_without_value_is_empty() {
-            assert_eq!(search_modes(&["open", "-s"]), []);
+        fn search_requires_value() {
+            assert!(parse(&["open", "-s"]).is_err());
         }
 
         #[test]

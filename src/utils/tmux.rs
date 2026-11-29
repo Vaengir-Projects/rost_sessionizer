@@ -3,7 +3,10 @@
 //!
 //! This module provides tmux wrapper functions that are used internally.
 
-use crate::utils::types::{dir::Dir, session_name::SessionName};
+use crate::{
+    config,
+    utils::types::{dir::Dir, session_name::SessionName},
+};
 use anyhow::{Context, Result, bail};
 use log::{debug, info};
 use std::{
@@ -159,33 +162,55 @@ pub(crate) fn create_tmux_session(selected_session: &Dir) -> Result<()> {
     } else {
         None
     };
+    let next_window = format!("{}:", selected_session.name.target());
 
-    let mut new_session = vec![
-        "new-session",
-        "-ds",
-        selected_session.name.as_str(),
-        "-n",
-        "Neovim",
-        "-c",
-        &path_str,
-    ];
-    if let Some((cols, rows)) = &size {
-        new_session.extend(["-x", cols, "-y", rows]);
+    for (index, window) in config::windows().iter().enumerate() {
+        let Some((first, rest)) = window.panes.split_first() else {
+            continue;
+        };
+
+        let mut args = if index == 0 {
+            let mut args = vec!["new-session", "-d", "-s", selected_session.name.as_str()];
+            if let Some((cols, rows)) = &size {
+                args.extend(["-x", cols, "-y", rows]);
+            }
+            args
+        } else {
+            vec!["new-window", "-t", &next_window]
+        };
+        args.extend(["-c", &path_str, "-P", "-F", "#{pane_id}"]);
+        if let Some(name) = &window.name {
+            args.extend(["-n", name]);
+        }
+        let first_command = pane_command(first);
+        if let Some(command) = &first_command {
+            args.push(command);
+        }
+        let first_pane = tmux_command_with_output(&args)
+            .context("Error creating window")?
+            .trim()
+            .to_owned();
+        for pane in rest {
+            let mut split = vec!["split-window", "-t", &first_pane, "-c", &path_str];
+            let command = pane_command(pane);
+            if let Some(command) = &command {
+                split.push(command);
+            }
+            tmux_command_without_output(&split).context("Error splitting window")?;
+        }
+        if let Some(layout) = window.layout {
+            tmux_command_without_output(&["select-layout", "-t", &first_pane, layout.as_tmux()])
+                .context("Error applying layout")?;
+        }
+        tmux_command_without_output(&["select-pane", "-t", &first_pane])
+            .context("Error selecting the first pane")?;
     }
-    new_session.push("nvim; exec $SHELL");
-    tmux_command_without_output(&new_session).context("Error creating tmux session")?;
-    tmux_command_without_output(&[
-        "new-window",
-        "-t",
-        &format!("{}:", selected_session.name.target()),
-        "-n",
-        "Bash",
-        "-c",
-        &path_str,
-    ])
-    .context("Error creating second window")?;
 
     Ok(())
+}
+
+fn pane_command(pane: &str) -> Option<String> {
+    (!pane.trim().is_empty()).then(|| format!("{pane}; exec $SHELL"))
 }
 
 fn client_terminal_size() -> Result<(u16, u16)> {
@@ -270,6 +295,27 @@ mod tests {
                 prop_assert_eq!(&dir.path, &PathBuf::from(path));
                 prop_assert!(dir.has_session);
             }
+        }
+    }
+
+    mod pane_command {
+        use super::*;
+
+        #[test]
+        fn empty_pane_is_just_shell() {
+            assert_eq!(pane_command(""), None);
+        }
+
+        #[test]
+        fn only_whitespace_is_just_shell() {
+            assert_eq!(pane_command(" "), None);
+            assert_eq!(pane_command("\n"), None);
+            assert_eq!(pane_command("\t"), None);
+        }
+
+        #[test]
+        fn command_falls_back_to_shell() {
+            assert_eq!(pane_command("nvim"), Some("nvim; exec $SHELL".to_owned()));
         }
     }
 

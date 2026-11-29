@@ -11,7 +11,7 @@ use rusqlite::{Connection, ErrorCode, params};
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 fn now() -> Result<i64> {
@@ -36,10 +36,10 @@ pub(crate) fn open() -> Result<Connection> {
     let conn = Connection::open(&path)
         .with_context(|| format!("Error opening database at {}", path.display()))?;
 
+    conn.busy_timeout(Duration::from_secs(3))
+        .context("Error setting busy timeout")?;
     conn.pragma_update(None, "journal_mode", "WAL")
         .context("Error setting pragma update")?;
-    conn.busy_timeout(std::time::Duration::from_millis(500))
-        .context("Error setting busy timeout")?;
     init(&conn)?;
 
     Ok(conn)

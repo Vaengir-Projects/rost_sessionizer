@@ -16,7 +16,7 @@ git worktrees.
 
 - tmux
 - fzf 0.63 or newer, because warnings are shown in the fzf footer
-- Rust 1.87 or newer to build it
+- Rust 1.89 or newer to build it
 
 ## Installation
 

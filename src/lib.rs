@@ -1,16 +1,18 @@
+//! The library behind the `rost_sessionizer` command line tool.
 //!
-//! # Library backend
+//! `rost_sessionizer` is a tmux sessionizer: it finds directories, git repositories and worktrees
+//! below the configured paths, lets you pick one with fzf and switches to its tmux session,
+//! creating the session with the configured layout first if needed. The crate is used through its
+//! binary; installation and usage are described in the
+//! [README](https://github.com/Vaengir-Projects/rost_sessionizer#readme).
 //!
-//! This handles the logic for the cli tool `rost_sessionizer`.
+//! - [`commands`]: the clap definition and the subcommands of the CLI.
+//! - [`config`]: reading the config file and the environment variables.
 
-/// Module that handles the logic.
 pub mod commands;
 
-/// Module that handles the configuration.
 pub mod config;
 
-/// Module that provides internally used functions.
 pub(crate) mod utils;
 
-/// Module that handles the frecency database.
 pub(crate) mod db;

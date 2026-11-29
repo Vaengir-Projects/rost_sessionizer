@@ -1,3 +1,5 @@
+//! The frecency database: a SQLite file in the data directory that ranks the sessions you open.
+
 use crate::{
     config,
     utils::types::{

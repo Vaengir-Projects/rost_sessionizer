@@ -1,3 +1,9 @@
+//! Reading the config file and the environment variables.
+//!
+//! Settings come from `config.toml` in the config directory and from environment variables, which
+//! take precedence. [`init`] reads both once; the rest of the crate gets the result through
+//! getters.
+
 use crate::utils::types::session_name::SessionName;
 use anyhow::{Context, Result, bail};
 use log::info;

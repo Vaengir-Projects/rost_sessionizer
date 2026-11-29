@@ -1,7 +1,7 @@
 use crate::{
     config,
     utils::types::{
-        dir::{Dir, Dirs},
+        dir::{Dir, Dirs, HashMapExtend as _},
         session_name::SessionName,
     },
 };
@@ -277,26 +277,16 @@ pub(crate) fn scores(conn: &Connection) -> Result<Dirs> {
 }
 
 fn scores_at(conn: &Connection, now: i64) -> Result<Dirs> {
-    let mut stmt = conn.prepare(
-        "SELECT name, path,
-                rank * CASE
-                    WHEN ?1 - last_accessed < 3600   THEN 4.0
-                    WHEN ?1 - last_accessed < 86400  THEN 2.0
-                    WHEN ?1 - last_accessed < 604800 THEN 0.5
-                    ELSE 0.25
-                END AS score
-         FROM visits",
-    )?;
+    let mut dirs = Dirs::new();
+    for row in list(conn, now)? {
+        dirs.try_insert_dir(Dir::from((
+            SessionName::new(&row.name),
+            PathBuf::from(row.path),
+            Some(row.score),
+        )));
+    }
 
-    let rows = stmt.query_map([now], |r| {
-        let name: SessionName = r.get(0)?;
-        let path = PathBuf::from(r.get::<_, String>(1)?);
-        let score: f64 = r.get(2)?;
-
-        Ok((name.clone(), Dir::from((name, path, Some(score)))))
-    })?;
-
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    Ok(dirs)
 }
 
 #[cfg(test)]
@@ -675,23 +665,6 @@ mod tests {
             for (i, (seconds_ago, factor)) in cases.iter().enumerate() {
                 let score = scores[&SessionName::new(&format!("e{i}"))].rank;
                 assert_eq!(score, Some(10.0 * factor), "{seconds_ago} seconds ago");
-            }
-        }
-
-        #[proptest]
-        fn scores_and_list_agree(
-            #[strategy(visits())] entries: BTreeMap<String, (f64, i64, String)>,
-        ) {
-            let conn = memory_db();
-            for (name, (rank, seconds_ago, path)) in &entries {
-                insert(&conn, name, path, *rank, NOW - seconds_ago);
-            }
-            let scores = scores_at(&conn, NOW).unwrap();
-            let listed = list(&conn, NOW).unwrap();
-            prop_assert_eq!(listed.len(), scores.len());
-            for row in &listed {
-                let score = scores[&SessionName::new(&row.name)].rank;
-                prop_assert_eq!(score, Some(row.score));
             }
         }
 

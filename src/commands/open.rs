@@ -46,7 +46,7 @@ pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
     possible_selections.try_insert_dir(Dir::from((default_session, home, None)));
 
     // Open connection to frecency database
-    let mut conn = db::open().context("Error getting database conntection")?;
+    let mut conn = db::open().context("Error getting database connection")?;
 
     let mut warnings = Vec::new();
     if config::paths().is_empty() {
@@ -217,8 +217,8 @@ const FZF_INTERRUPTED: i32 = 130;
 ///
 /// # Errors
 ///
-/// Returns `io::Error` if the fzf or any of the tmux commands fail, or
-/// `anyhow::Error` if anything with stdin or stdout fails.
+/// Returns `io::Error` if the fzf command fails, or `anyhow::Error` if
+/// anything with stdin or stdout fails.
 fn select_via_fzf(possible_selections: &[Dir], warnings: &[String]) -> Result<Option<Dir>> {
     let mut command = Command::new("fzf");
     command.args([

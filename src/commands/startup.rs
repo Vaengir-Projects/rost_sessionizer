@@ -10,7 +10,7 @@ use crate::{
 use anyhow::{Context, Result};
 use std::env;
 
-/// Allows user to select the session they want to open.
+/// Starts tmux with the default session.
 ///
 /// # Errors
 ///

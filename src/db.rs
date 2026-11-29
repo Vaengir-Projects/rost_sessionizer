@@ -17,7 +17,7 @@ use std::{
 fn now() -> Result<i64> {
     Ok(SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .context("Error getting")?
+        .context("Error getting the current time")?
         .as_secs()
         .cast_signed())
 }

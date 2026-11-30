@@ -1,7 +1,4 @@
-//!
-//! # Session name
-//!
-//! Provides a tmux session name that is safe to use as a tmux target.
+//! A tmux session name that is safe to use as a tmux target.
 
 use anyhow::{Result, bail};
 use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};

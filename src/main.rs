@@ -1,5 +1,4 @@
-//!
-//! # Tmux Sessionizer rewritten in Rust.
+//! Tmux Sessionizer rewritten in Rust.
 //!
 //! Originally inspired by `ThePrimeagen` and `saccorium`.
 //! Rewritten because I wanted some more advanced features,

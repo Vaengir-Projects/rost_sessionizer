@@ -1,7 +1,4 @@
-//!
-//! # Dir & Dirs & HashMapExtend
-//!
-//! Provides types and traits for the underlying data.
+//! The entries offered in fzf ([`Dir`]) and the map that merges and sorts them ([`Dirs`]).
 
 use crate::{config, utils::types::session_name::SessionName};
 use anyhow::{Context, Result, bail};

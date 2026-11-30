@@ -1,7 +1,4 @@
-//!
-//! # Start up handler
-//!
-//! This module handles the logic to start up the default session.
+//! The `startup` subcommand.
 
 use crate::{
     config,
@@ -11,11 +8,13 @@ use anyhow::{Context, Result};
 use log::info;
 use std::env;
 
-/// Starts tmux with the default session.
+/// Creates the default session with two shell windows in the home directory if it isn't running,
+/// then attaches to it outside of tmux or switches to it inside tmux. Inside tmux, an already
+/// running default session only gets a message.
 ///
 /// # Errors
 ///
-/// Returns `io::Error` if any of the tmux commands fail.
+/// Returns an error if `$HOME` isn't set or a tmux command fails.
 pub fn startup() -> Result<()> {
     let default_session = config::default_session();
     if tmux::inside_tmux() {
@@ -55,7 +54,6 @@ pub fn startup() -> Result<()> {
 fn create_default_session(default_session: &SessionName) -> Result<()> {
     let default_session_exists = tmux::tmux_session_exists(default_session)
         .with_context(|| format!("Error checking if default session '{default_session}' exists"))?;
-    // If default session already exists just exit early
     if default_session_exists {
         return Ok(());
     }

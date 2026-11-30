@@ -1,7 +1,4 @@
-//!
-//! # Frecency handler
-//!
-//! This module handles the logic to manage the frecency database.
+//! The `frecency` subcommand: list and edit the entries of the frecency database.
 
 use crate::{
     db,
@@ -12,11 +9,12 @@ use clap::ArgMatches;
 use log::info;
 use std::path::{Path, PathBuf};
 
-/// Manages the frecency database.
+/// Runs the `frecency` subcommand in `sub_matches`: `list`, `new`, `add`, `modify` or `remove`.
 ///
 /// # Errors
 ///
-/// Returns `anyhow::Error` if anything goes wrong when managing the frecency database.
+/// Returns an error if the database can't be opened or changed, e.g. when an entry doesn't exist, a
+/// name is already taken or a path isn't a readable directory.
 pub fn frecency(sub_matches: &ArgMatches) -> Result<()> {
     match sub_matches.subcommand() {
         Some(("new", sm)) => new(sm),

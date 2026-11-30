@@ -1,3 +1,5 @@
+//! The frecency database: a SQLite file in the data directory that ranks the sessions you open.
+
 use crate::{
     config,
     utils::types::{
@@ -32,6 +34,8 @@ fn db_path() -> Result<PathBuf> {
     Ok(base.join("frecency.db"))
 }
 
+/// Opens the database in the data directory, creates the table if needed and removes entries whose
+/// path no longer exists.
 pub(crate) fn open() -> Result<Connection> {
     let path = db_path()?;
     debug!("Opening frecency database at {}", path.display());
@@ -76,6 +80,7 @@ fn remove_stale(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Adds `dir` as a bookmark with rank 0. Fails if the name is already taken.
 pub(crate) fn new(conn: &Connection, dir: &Dir) -> Result<()> {
     conn.execute(
         "INSERT INTO visits (name, path, rank, last_accessed) VALUES (?1, ?2, 0, ?3)",
@@ -102,6 +107,7 @@ struct Row {
     score: f64,
 }
 
+/// Prints all entries as a table for `frecency list`, highest score first.
 pub(crate) fn select_all(conn: &Connection) -> Result<()> {
     let t = now()?;
     let rows = list(conn, t).context("Error getting rows from frecency database")?;
@@ -156,6 +162,7 @@ fn list(conn: &Connection, now: i64) -> Result<Vec<Row>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Width of the name column in `frecency list`: the longest name plus padding.
 fn biggest_name(rows: &[Row]) -> Result<usize> {
     Ok(rows
         .iter()
@@ -165,6 +172,7 @@ fn biggest_name(rows: &[Row]) -> Result<usize> {
         + 3)
 }
 
+/// How long ago an entry was last used, shown in `frecency list` (`just now`, `5m ago`, ...).
 #[derive(Debug)]
 enum Time {
     Second,
@@ -195,6 +203,7 @@ impl From<i64> for Time {
     }
 }
 
+/// `path` with the home directory replaced by `~`.
 fn tilde(path: &str, home: Option<&Path>) -> String {
     match home.and_then(|h| Path::new(path).strip_prefix(h).ok()) {
         Some(rest) if rest.as_os_str().is_empty() => "~".into(),
@@ -203,6 +212,8 @@ fn tilde(path: &str, home: Option<&Path>) -> String {
     }
 }
 
+/// Renames `old_name` to `new_name`. Fails if `old_name` doesn't exist or `new_name` is already
+/// taken.
 pub(crate) fn modify(
     conn: &Connection,
     old_name: &SessionName,
@@ -229,6 +240,7 @@ pub(crate) fn modify(
     Ok(())
 }
 
+/// Removes the entry `name`. Fails if it doesn't exist.
 pub(crate) fn remove(conn: &Connection, name: &SessionName) -> Result<()> {
     let changed = conn
         .execute("DELETE FROM visits WHERE name = ?1", params![name])
@@ -240,7 +252,8 @@ pub(crate) fn remove(conn: &Connection, name: &SessionName) -> Result<()> {
     Ok(())
 }
 
-/// Called when user selects a folder.
+/// Counts a visit of `dir`: adds it with rank 1, or raises its rank by 1 and refreshes its last
+/// visit. The default session is never scored.
 pub(crate) fn bump(conn: &Connection, dir: &Dir) -> Result<()> {
     if dir.name == config::default_session() {
         debug!("Not bumping the default session");
@@ -259,7 +272,8 @@ pub(crate) fn bump(conn: &Connection, dir: &Dir) -> Result<()> {
     Ok(())
 }
 
-/// zoxide-style aging: Keep total rank bounded, drop faded entries.
+/// Once the ranks add up to more than 10,000, shrinks them to 90% of that and removes entries that
+/// faded below 1. Bookmarks with rank 0 stay.
 pub(crate) fn age(conn: &mut Connection) -> Result<()> {
     const MAX_AGE: f64 = 10000.0;
     let tx = conn.transaction().context("Error creating a transaction")?;
@@ -278,7 +292,7 @@ pub(crate) fn age(conn: &mut Connection) -> Result<()> {
     tx.commit().context("Error commit the transaction")
 }
 
-/// Returns session name -> Dir (with frecency score) for all known folders.
+/// All entries with their current score as rank, keyed by name.
 pub(crate) fn scores(conn: &Connection) -> Result<Dirs> {
     scores_at(conn, now()?)
 }

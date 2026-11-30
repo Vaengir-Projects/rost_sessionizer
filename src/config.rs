@@ -19,6 +19,8 @@ use std::{
 const DEFAULT_SESSION: &str = "Default";
 const DEFAULT_DEPTH: usize = 1;
 
+/// An example `config.toml` with every setting commented out, printed by `rost_sessionizer config
+/// example`.
 pub const EXAMPLE_CONFIG_FILE: &str = r##"# rost_sessionizer configuration
 # Remove the leading "# " of a setting to use it.
 # DEFAULT_SESSION, SESSIONIZER_PATHS and SESSIONIZER_DEPTH take precedence over this file.
@@ -26,10 +28,10 @@ pub const EXAMPLE_CONFIG_FILE: &str = r##"# rost_sessionizer configuration
 # Session that `startup` creates and `kill` switches to
 # default_session = "Default"
 
-# Folders to search, "~" stands for your home directory
+# Directories to search, "~" stands for your home directory
 # paths = ["~/code", "~/work"]
 
-# How many folder levels below each path get searched, the search stops at repos
+# How many directory levels below each path get searched, the search stops at repos
 # depth = 1
 
 # Windows of new sessions, without them a new session gets a single shell. Each pane runs its
@@ -82,6 +84,7 @@ struct Env {
 }
 
 impl Env {
+    /// Reads the environment variables. An empty variable counts as unset.
     fn read() -> Self {
         let var = |key: &str| env::var_os(key).filter(|value| !value.is_empty());
         Self {
@@ -114,6 +117,7 @@ impl Layout {
     }
 }
 
+/// One window of a new session. A pane with an empty command is just a shell.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Window {
@@ -135,12 +139,12 @@ fn default_windows() -> Vec<Window> {
     }]
 }
 
-/// Reads the config file and the environment variables.
+/// Reads the config file and the environment variables. Later calls keep the first result.
 ///
 /// # Errors
 ///
-/// Returns an error if the config file can't be read or parsed, or if `SESSIONIZER_DEPTH` isn't a
-/// number.
+/// Returns an error if the config file can't be read or parsed, if `windows` has no window or
+/// a window without panes, or if `SESSIONIZER_DEPTH` isn't a number.
 pub fn init() -> Result<()> {
     let home = dirs::home_dir().context("Couldn't determine the home directory")?;
     let path = file_path()?;
@@ -186,10 +190,13 @@ pub(crate) fn windows() -> &'static [Window] {
     &get().windows
 }
 
+/// The configuration read by [`init`], or the defaults if `init` hasn't run, e.g. in tests.
 fn get() -> &'static Config {
     CONFIG.get().unwrap_or(&DEFAULT)
 }
 
+/// Path of `config.toml` in the platform's config directory: `$XDG_CONFIG_HOME` or `~/.config` on
+/// Linux, `~/Library/Application Support` on macOS.
 pub(crate) fn file_path() -> Result<PathBuf> {
     Ok(dirs::config_dir()
         .context("Couldn't determine the config directory")?
@@ -201,6 +208,7 @@ fn parse(text: &str) -> Result<File> {
     Ok(toml::from_str(text)?)
 }
 
+/// Merges `env` over `file` over the defaults and expands `~` in the paths.
 fn resolve(file: File, env: Env, home: &Path) -> Result<Config> {
     let default_session = env
         .default_session

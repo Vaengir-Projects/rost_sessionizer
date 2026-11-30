@@ -7,10 +7,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// An entry offered in fzf: a running session, a frecency entry or a found directory.
 #[derive(Debug, Clone)]
 pub(crate) struct Dir {
     pub(crate) name: SessionName,
     pub(crate) path: PathBuf,
+    /// The frecency score, `None` for entries that aren't in the frecency database.
     pub(crate) rank: Option<f64>,
     pub(crate) has_session: bool,
 }
@@ -25,6 +27,8 @@ impl Dir {
         }
     }
 
+    /// A configured directory, named after itself. Fails if `entry` is empty, doesn't exist, isn't
+    /// a readable directory or is `/`.
     pub(crate) fn configured(entry: &Path) -> Result<Self> {
         let check = || -> Result<Self> {
             let path = usable_path(entry)?;
@@ -52,6 +56,7 @@ impl From<(SessionName, PathBuf, Option<f64>)> for Dir {
     }
 }
 
+/// Checks the path like [`Dir::configured`], but keeps the given name.
 impl TryFrom<(SessionName, &Path)> for Dir {
     type Error = anyhow::Error;
 
@@ -63,6 +68,7 @@ impl TryFrom<(SessionName, &Path)> for Dir {
     }
 }
 
+/// Entries are equal if their names are, wherever they point to.
 impl PartialEq for Dir {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name
@@ -70,13 +76,19 @@ impl PartialEq for Dir {
 }
 
 pub(crate) trait HashMapExtend {
+    /// Inserts `dir` unless an entry with the same name exists, so the first one wins.
     fn try_insert_dir(&mut self, dir: Dir);
 
+    /// Merges `iter` by name. An existing entry stays, but takes over path and rank of a ranked
+    /// entry if it has no rank itself, and counts as a session if either one does.
     fn try_extend(&mut self, iter: Self);
 
+    /// The entries in order for fzf: the default session, then running sessions, then by rank and
+    /// finally by name.
     fn sort(&self) -> Vec<Dir>;
 }
 
+/// The entries by name, so every name exists only once.
 pub(crate) type Dirs = HashMap<SessionName, Dir>;
 
 impl HashMapExtend for Dirs {
@@ -121,6 +133,7 @@ impl HashMapExtend for Dirs {
     }
 }
 
+/// The canonical path of `entry` if it's a readable directory.
 fn usable_path(entry: &Path) -> Result<PathBuf> {
     if entry.as_os_str().is_empty() {
         bail!("empty entry");

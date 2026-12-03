@@ -16,6 +16,9 @@ use std::{
     sync::{LazyLock, OnceLock},
 };
 
+mod validate;
+pub use validate::validate;
+
 const DEFAULT_SESSION: &str = "Default";
 const DEFAULT_DEPTH: usize = 1;
 

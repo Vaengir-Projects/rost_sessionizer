@@ -27,6 +27,20 @@ fn main() -> Result<()> {
         .parse_default_env()
         .init();
 
+    if let Some(("config", sub_matches)) = args.subcommand() {
+        match sub_matches.subcommand_name() {
+            Some("example") => print!("{}", config::EXAMPLE_CONFIG_FILE),
+            Some("validate") => {
+                if !config::validate().context("Error validating the configuration")? {
+                    std::process::exit(1);
+                }
+            }
+            name => unreachable!("Unknown config subcommand: {name:?}"),
+        }
+
+        return Ok(());
+    }
+
     if let Some(generator) = args.get_one::<Shell>("generator").copied() {
         let mut cmd = build_cli();
         print_completions(generator, &mut cmd);
@@ -58,11 +72,6 @@ fn main() -> Result<()> {
             frecency::frecency(sub_matches)
                 .context("Error while managing the frecency database")?;
         }
-        Some(("config", sub_matches)) => match sub_matches.subcommand_name() {
-            Some("example") => print!("{}", config::EXAMPLE_CONFIG_FILE),
-            Some("validate") => config::validate().context("Error validating the configuration")?,
-            name => unreachable!("Unknown config subcommand: {name:?}"),
-        },
         None => build_cli().print_help()?,
         e => unreachable!("Should be unreachable!: {:?}", e),
     }

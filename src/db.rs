@@ -34,8 +34,6 @@ fn db_path() -> Result<PathBuf> {
     Ok(base.join("frecency.db"))
 }
 
-/// Opens the database in the data directory, creates the table if needed and removes entries whose
-/// path no longer exists.
 pub(crate) fn open() -> Result<Connection> {
     let path = db_path()?;
     debug!("Opening frecency database at {}", path.display());
@@ -80,7 +78,6 @@ fn remove_stale(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Adds `dir` as a bookmark with rank 0. Fails if the name is already taken.
 pub(crate) fn new(conn: &Connection, dir: &Dir) -> Result<()> {
     conn.execute(
         "INSERT INTO visits (name, path, rank, last_accessed) VALUES (?1, ?2, 0, ?3)",
@@ -107,7 +104,6 @@ struct Row {
     score: f64,
 }
 
-/// Prints all entries as a table for `frecency list`, highest score first.
 pub(crate) fn select_all(conn: &Connection) -> Result<()> {
     let t = now()?;
     let rows = list(conn, t).context("Error getting rows from frecency database")?;

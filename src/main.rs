@@ -36,11 +36,6 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    if let Some(("config", _)) = args.subcommand() {
-        print!("{}", config::EXAMPLE_CONFIG_FILE);
-        return Ok(());
-    }
-
     config::init().context("Error loading the configuration")?;
 
     match args.subcommand() {
@@ -63,6 +58,11 @@ fn main() -> Result<()> {
             frecency::frecency(sub_matches)
                 .context("Error while managing the frecency database")?;
         }
+        Some(("config", sub_matches)) => match sub_matches.subcommand_name() {
+            Some("example") => print!("{}", config::EXAMPLE_CONFIG_FILE),
+            Some("validate") => config::validate().context("Error validating the configuration")?,
+            name => unreachable!("Unknown config subcommand: {name:?}"),
+        },
         None => build_cli().print_help()?,
         e => unreachable!("Should be unreachable!: {:?}", e),
     }

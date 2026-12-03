@@ -128,9 +128,6 @@ pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
     tmux::switch_or_attach(&selected.name).context("Error switching to the selected session")
 }
 
-/// Finds every directory down to `depth` levels below `configured_dirs`, without descending into
-/// git repositories or hidden directories. Entries are named after their directory; names that
-/// occur more than once get their parent directory.
 fn discover(configured_dirs: &[Dir], depth: usize) -> Vec<Dir> {
     let mut paths = Vec::new();
     let mut seen = HashSet::new();
@@ -206,8 +203,6 @@ fn get_repos(discovered_dirs: &[Dir]) -> Dirs {
     dirs
 }
 
-/// Lists the repositories among `discovered_dirs` that have a `.git` directory, and the worktrees
-/// inside every repository as `<repository>/<worktree>`.
 fn get_worktrees(discovered_dirs: &[Dir]) -> Result<Dirs> {
     let mut dirs = Dirs::new();
     for repo in discovered_dirs {
@@ -243,12 +238,6 @@ fn get_worktrees(discovered_dirs: &[Dir]) -> Result<Dirs> {
 const FZF_NO_MATCH: i32 = 1;
 const FZF_INTERRUPTED: i32 = 130;
 
-/// Lets the user pick one of `possible_selections` in fzf, showing `warnings` in the footer.
-/// Returns `None` if fzf is cancelled or nothing matches.
-///
-/// # Errors
-///
-/// Returns an error if fzf can't be started, can't be written to or fails.
 fn select_via_fzf(possible_selections: &[Dir], warnings: &[String]) -> Result<Option<Dir>> {
     let mut command = Command::new("fzf");
     command.args([

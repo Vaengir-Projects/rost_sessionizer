@@ -84,7 +84,6 @@ struct Env {
 }
 
 impl Env {
-    /// Reads the environment variables. An empty variable counts as unset.
     fn read() -> Self {
         let var = |key: &str| env::var_os(key).filter(|value| !value.is_empty());
         Self {
@@ -117,7 +116,6 @@ impl Layout {
     }
 }
 
-/// One window of a new session. A pane with an empty command is just a shell.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Window {
@@ -190,13 +188,10 @@ pub(crate) fn windows() -> &'static [Window] {
     &get().windows
 }
 
-/// The configuration read by [`init`], or the defaults if `init` hasn't run, e.g. in tests.
 fn get() -> &'static Config {
     CONFIG.get().unwrap_or(&DEFAULT)
 }
 
-/// Path of `config.toml` in the platform's config directory: `$XDG_CONFIG_HOME` or `~/.config` on
-/// Linux, `~/Library/Application Support` on macOS.
 pub(crate) fn file_path() -> Result<PathBuf> {
     Ok(dirs::config_dir()
         .context("Couldn't determine the config directory")?
@@ -208,7 +203,6 @@ fn parse(text: &str) -> Result<File> {
     Ok(toml::from_str(text)?)
 }
 
-/// Merges `env` over `file` over the defaults and expands `~` in the paths.
 fn resolve(file: File, env: Env, home: &Path) -> Result<Config> {
     let default_session = env
         .default_session

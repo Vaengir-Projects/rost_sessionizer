@@ -3,12 +3,13 @@ name = "rost_sessionizer"
 authors = ["Væñgír"]
 version = "0.1.0"
 edition = "2024"
-description = "Cli-tool which integrates with tmux to manage sessions based on project folders. It is intended to work well with git worktrees."
-repository = "https://github.com/Vaengir-Projects/rost_sessionizer.git"
-license = "MIT"
-keywords = ["tmux", "sessionizer"]
-categories = ["command-line-utilities"]
 rust-version = "1.89"
+description = "CLI tool which integrates with tmux to manage sessions based on project directories. It is intended to work well with git worktrees."
+repository = "https://github.com/Vaengir-Projects/rost_sessionizer"
+license = "MIT"
+keywords = ["tmux", "sessionizer", "fzf", "git", "worktree"]
+categories = ["command-line-utilities"]
+include = ["/src", "/README.md", "/LICENSE"]
 
 [dependencies]
 anyhow = "1.0.98"

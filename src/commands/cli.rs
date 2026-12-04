@@ -8,9 +8,8 @@ use clap::{Arg, ArgAction, Command, ValueEnum, ValueHint, crate_version, value_p
 use clap_complete::{Generator, Shell, generate};
 use std::{io, path::PathBuf};
 
-/// Builds the clap [`Command`] for `rost_sessionizer` with all subcommands and global options.
 #[must_use]
-pub fn build_cli() -> Command {
+pub(crate) fn build_cli() -> Command {
     Command::new("rost_sessionizer")
         .name("rost_sessionizer")
         .author("Væñgír, <vaengir@gmx.de>")
@@ -45,9 +44,8 @@ pub fn build_cli() -> Command {
         )
 }
 
-/// Explains where the completion script for `shell` has to be saved.
 #[must_use]
-pub fn completion_hint(shell: Shell) -> &'static str {
+pub(crate) fn completion_hint(shell: Shell) -> &'static str {
     match shell {
         Shell::Bash => {
             "Save it with: rost_sessionizer -G bash > \
@@ -186,8 +184,7 @@ fn config_command() -> Command {
         )
 }
 
-/// Writes the completion script for `generator` to stdout.
-pub fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
+pub(crate) fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
     generate(
         generator,
         cmd,
@@ -196,9 +193,8 @@ pub fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
     );
 }
 
-/// What `open --search` looks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum SearchMode {
+pub(crate) enum SearchMode {
     /// All of the modes below.
     All,
     /// Directories that aren't git repositories.

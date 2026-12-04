@@ -16,15 +16,12 @@ use std::{
     sync::{LazyLock, OnceLock},
 };
 
-mod validate;
-pub use validate::validate;
+pub(crate) mod validate;
 
 const DEFAULT_SESSION: &str = "Default";
 const DEFAULT_DEPTH: usize = 1;
 
-/// An example `config.toml` with every setting commented out, printed by `rost_sessionizer config
-/// example`.
-pub const EXAMPLE_CONFIG_FILE: &str = r##"# rost_sessionizer configuration
+pub(crate) const EXAMPLE_CONFIG_FILE: &str = r##"# rost_sessionizer configuration
 # Remove the leading "# " of a setting to use it.
 # DEFAULT_SESSION, SESSIONIZER_PATHS and SESSIONIZER_DEPTH take precedence over this file.
 
@@ -146,7 +143,7 @@ fn default_windows() -> Vec<Window> {
 ///
 /// Returns an error if the config file can't be read or parsed, if `windows` has no window or
 /// a window without panes, or if `SESSIONIZER_DEPTH` isn't a number.
-pub fn init() -> Result<()> {
+pub(crate) fn init() -> Result<()> {
     let home = dirs::home_dir().context("Couldn't determine the home directory")?;
     let path = file_path()?;
     let file = match fs::read_to_string(&path) {

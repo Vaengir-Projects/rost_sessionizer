@@ -10,7 +10,7 @@ use log::info;
 /// # Errors
 ///
 /// Returns an error outside of tmux or if a tmux command fails.
-pub fn kill_current_session() -> Result<()> {
+pub(crate) fn kill_current_session() -> Result<()> {
     let default_session = config::default_session();
     // Must run before switching: afterwards the client is in the default session.
     let current_session = tmux::current_session().context("Error getting current session")?;
@@ -38,7 +38,7 @@ pub fn kill_current_session() -> Result<()> {
 /// # Errors
 ///
 /// Returns an error if a tmux command fails, e.g. outside of tmux.
-pub fn kill_all_sessions() -> Result<()> {
+pub(crate) fn kill_all_sessions() -> Result<()> {
     let default_session = config::default_session();
 
     info!("Switching to the default session '{default_session}' and killing all other sessions");

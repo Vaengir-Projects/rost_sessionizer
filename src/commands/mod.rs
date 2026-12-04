@@ -1,7 +1,7 @@
 //! The clap definition and the subcommands of the CLI.
 //!
 //! [`cli`] defines the command line, the other modules implement the subcommands. `config
-//! example` only prints [`crate::config::EXAMPLE_CONFIG_FILE`] and lives in the binary.
+//! example` only prints [`crate::config::EXAMPLE_CONFIG_FILE`] and is handled in [`crate::run`].
 
 pub mod cli;
 

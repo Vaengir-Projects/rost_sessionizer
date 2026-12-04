@@ -102,9 +102,13 @@ Entries created with `new` or `add` act as bookmarks: they start without a rank 
 
 ```sh
 rost_sessionizer config example
+rost_sessionizer config validate
 ```
 
-Prints an example config file, see [Configuration](#configuration).
+`example` prints an example config file, see [Configuration](#configuration). `validate` prints the effective
+configuration and checks the config file, the environment variables, the configured paths and whether tmux, fzf and the
+programs from the layout can be found. It exits with 1 if the configuration can't be used. Warnings, like a missing
+path, don't change the exit code.
 
 ### Command Line Interface
 
@@ -135,7 +139,7 @@ Settings are read from `config.toml` in the config directory:
 - Linux: `$XDG_CONFIG_HOME/rost_sessionizer/config.toml`, otherwise `~/.config/rost_sessionizer/config.toml`
 - macOS: `~/Library/Application Support/rost_sessionizer/config.toml`
 
-`rost_sessionizer config example` prints an example to start from.
+`rost_sessionizer config example` prints an example to start from, `rost_sessionizer config validate` checks it.
 
 | Setting           | Environment variable              | Default   | Meaning                                                   |
 | ----------------- | --------------------------------- | --------- | --------------------------------------------------------- |

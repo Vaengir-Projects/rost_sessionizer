@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 ///
 /// Returns an error if the database can't be opened or changed, e.g. when an entry doesn't exist, a
 /// name is already taken or a path isn't a readable directory.
-pub fn frecency(sub_matches: &ArgMatches) -> Result<()> {
+pub(crate) fn frecency(sub_matches: &ArgMatches) -> Result<()> {
     match sub_matches.subcommand() {
         Some(("new", sm)) => new(sm),
         Some(("add", sm)) => add(sm),

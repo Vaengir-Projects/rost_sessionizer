@@ -6,12 +6,11 @@
 //! binary; installation and usage are described in the
 //! [README](https://github.com/Vaengir-Projects/rost_sessionizer#readme).
 //!
-//! - [`commands`]: the clap definition and the subcommands of the CLI.
-//! - [`config`]: reading the config file and the environment variables.
+//! The binary only calls [`run()`], everything else is internal.
 
-pub mod commands;
+pub(crate) mod commands;
 
-pub mod config;
+pub(crate) mod config;
 
 pub(crate) mod db;
 

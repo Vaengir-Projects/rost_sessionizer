@@ -32,7 +32,7 @@ pub fn run() -> Result<()> {
         match sub_matches.subcommand_name() {
             Some("example") => print!("{}", config::EXAMPLE_CONFIG_FILE),
             Some("validate") => {
-                if !config::validate().context("Error validating the configuration")? {
+                if !config::validate::validate().context("Error validating the configuration")? {
                     std::process::exit(1);
                 }
             }

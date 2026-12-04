@@ -14,7 +14,7 @@ use std::{
 /// # Errors
 ///
 /// Returns an error if the home or config directory can't be determined.
-pub fn validate() -> Result<bool> {
+pub(crate) fn validate() -> Result<bool> {
     let home = dirs::home_dir().context("Couldn't determine the home directory")?;
     let config_path = config::file_path()?;
     let mut warnings = Vec::new();

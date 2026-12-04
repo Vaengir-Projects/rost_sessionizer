@@ -33,7 +33,7 @@ use walkdir::WalkDir;
 ///
 /// Returns an error if tmux, fzf or the frecency database fail, or if the worktrees of a found
 /// repository can't be listed.
-pub fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
+pub(crate) fn open(search_modes: ValuesRef<'_, SearchMode>) -> Result<()> {
     let default_session = config::default_session();
 
     let mut possible_selections: Dirs = HashMap::new();

@@ -15,7 +15,7 @@ use std::env;
 /// # Errors
 ///
 /// Returns an error if `$HOME` isn't set or a tmux command fails.
-pub fn startup() -> Result<()> {
+pub(crate) fn startup() -> Result<()> {
     let default_session = config::default_session();
     if tmux::inside_tmux() {
         let default_session_exists =

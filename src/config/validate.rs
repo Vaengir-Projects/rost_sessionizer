@@ -103,3 +103,64 @@ fn found_in_path(program: &str) -> bool {
         .status()
         .is_ok_and(|status| status.success())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    use test_strategy::proptest;
+
+    mod fzf_version {
+        use super::*;
+
+        #[test]
+        fn reads_major_and_minor() {
+            for (output, expected) in [
+                ("0.65.2 (brew)\n", (0, 65)),
+                ("0.63.0", (0, 63)),
+                ("1.2", (1, 2)),
+            ] {
+                assert_eq!(fzf_version(output), Some(expected), "{output:?}");
+            }
+        }
+
+        #[test]
+        fn rejects_unexpected_output() {
+            for output in ["", "fzf", "0", "x.y.z"] {
+                assert_eq!(fzf_version(output), None, "{output:?}");
+            }
+        }
+
+        #[proptest]
+        fn round_trip(#[any] major: u16, #[any] minor: u16, #[any] patch: u16) {
+            let output = format!("{major}.{minor}.{patch} (brew)");
+            prop_assert_eq!(
+                fzf_version(&output),
+                Some((u32::from(major), u32::from(minor)))
+            );
+        }
+    }
+
+    mod program {
+        use super::*;
+
+        #[test]
+        fn first_word_of_command() {
+            for (command, expected) in [
+                ("nvim", "nvim"),
+                ("cargo watch -x test", "cargo"),
+                ("  htop  ", "htop"),
+                ("RUST_LOG=debug cargo run", "cargo"),
+            ] {
+                assert_eq!(program(command), Some(expected), "{command:?}");
+            }
+        }
+
+        #[test]
+        fn nothing_for_empty_pane() {
+            for command in ["", "   ", "FOO=1"] {
+                assert_eq!(program(command), None, "{command:?}");
+            }
+        }
+    }
+}

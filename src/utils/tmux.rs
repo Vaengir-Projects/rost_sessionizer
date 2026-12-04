@@ -12,8 +12,6 @@ use std::{
     process::{Command, Stdio},
 };
 
-/// Runs tmux with `args` on the current terminal, which `attach-session` needs, and fails on a
-/// non-zero exit status.
 pub(crate) fn tmux_command_without_output(args: &[&str]) -> Result<()> {
     let mut command = Command::new("tmux");
     command.args(args);
@@ -29,8 +27,6 @@ pub(crate) fn tmux_command_without_output(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// Runs tmux with `args` and returns its stdout. On a non-zero exit status, the error contains
-/// tmux's stderr.
 pub(crate) fn tmux_command_with_output(args: &[&str]) -> Result<String> {
     let mut command = Command::new("tmux");
     command.args(args);
@@ -50,8 +46,6 @@ pub(crate) fn tmux_command_with_output(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Switches the client to the first window of `target_session` inside tmux, or attaches to it
-/// outside of tmux, which blocks until you detach.
 pub(crate) fn switch_or_attach(target_session: &SessionName) -> Result<()> {
     if inside_tmux() {
         info!("Switching to '{target_session}'");
@@ -67,7 +61,6 @@ pub(crate) fn switch_or_attach(target_session: &SessionName) -> Result<()> {
     }
 }
 
-/// Switches the client to the first window of `target_session`.
 pub(crate) fn tmux_switch_client(target_session: &SessionName) -> Result<()> {
     tmux_command_without_output(&[
         "switch-client",
@@ -109,7 +102,6 @@ pub(crate) fn inside_tmux() -> bool {
     env::var_os("TMUX").is_some_and(|value| !value.is_empty())
 }
 
-/// The session this process runs in. Fails outside of tmux.
 pub(crate) fn current_session() -> Result<SessionName> {
     // Outside tmux, `display-message` falls back to the most recently used session instead of
     // failing, which would make `kill` target a session it wasn't called from.
@@ -132,8 +124,6 @@ fn parse_session_name(output: &str) -> Result<SessionName> {
     Ok(SessionName::new(name))
 }
 
-/// All running sessions. Outside of tmux, a failing `list-sessions`, usually because no server runs
-/// yet, means none.
 pub(crate) fn existing_sessions() -> Result<Vec<Dir>> {
     let output =
         match tmux_command_with_output(&["list-sessions", "-F", "#{session_name}:#{session_path}"])

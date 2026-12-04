@@ -27,17 +27,26 @@ fn main() -> Result<()> {
         .parse_default_env()
         .init();
 
+    if let Some(("config", sub_matches)) = args.subcommand() {
+        match sub_matches.subcommand_name() {
+            Some("example") => print!("{}", config::EXAMPLE_CONFIG_FILE),
+            Some("validate") => {
+                if !config::validate().context("Error validating the configuration")? {
+                    std::process::exit(1);
+                }
+            }
+            name => unreachable!("Unknown config subcommand: {name:?}"),
+        }
+
+        return Ok(());
+    }
+
     if let Some(generator) = args.get_one::<Shell>("generator").copied() {
         let mut cmd = build_cli();
         print_completions(generator, &mut cmd);
         eprintln!("Generated {generator} completion script");
         eprintln!("{}", completion_hint(generator));
 
-        return Ok(());
-    }
-
-    if let Some(("config", _)) = args.subcommand() {
-        print!("{}", config::EXAMPLE_CONFIG_FILE);
         return Ok(());
     }
 

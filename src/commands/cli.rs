@@ -180,6 +180,10 @@ fn config_command() -> Command {
         .arg_required_else_help(true)
         .subcommand_required(true)
         .subcommand(Command::new("example").about("Print an example config file"))
+        .subcommand(
+            Command::new("validate")
+                .about("Check the config file, the environment variables and the required tools"),
+        )
 }
 
 /// Writes the completion script for `generator` to stdout.
@@ -508,6 +512,13 @@ mod tests {
                 parse(&["config", "-v"]).unwrap_err().kind(),
                 ErrorKind::MissingSubcommand
             );
+        }
+
+        #[test]
+        fn validate_is_subcommand() {
+            let matches = parse(&["config", "validate"]).unwrap();
+            let config = matches.subcommand_matches("config").unwrap();
+            assert_eq!(config.subcommand_name(), Some("validate"));
         }
     }
 }

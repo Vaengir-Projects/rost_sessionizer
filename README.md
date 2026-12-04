@@ -3,8 +3,10 @@
 [![Test](https://github.com/Vaengir-Projects/rost_sessionizer/actions/workflows/test.yml/badge.svg)](https://github.com/Vaengir-Projects/rost_sessionizer/actions/workflows/test.yml)
 [![Codecov](https://codecov.io/github/Vaengir-Projects/rost_sessionizer/coverage.svg?branch=main)](https://app.codecov.io/gh/Vaengir-Projects/rost_sessionizer)
 [![dependency status](https://deps.rs/repo/github/Vaengir-Projects/rost_sessionizer/status.svg)](https://deps.rs/repo/github/Vaengir-Projects/rost_sessionizer)
+[![Crates.io](https://img.shields.io/crates/v/rost_sessionizer.svg)](https://crates.io/crates/rost_sessionizer)
+[![docs.rs](https://docs.rs/rost_sessionizer/badge.svg)](https://docs.rs/rost_sessionizer)
 
-Cli-tool which integrates with tmux to manage sessions based on project directories. It is intended to work well with
+CLI tool which integrates with tmux to manage sessions based on project directories. It is intended to work well with
 git worktrees.
 
 - Finds directories, git repositories and worktrees below the configured paths and lets you pick one with fzf.
@@ -21,7 +23,13 @@ git worktrees.
 ## Installation
 
 ```sh
-cargo install --git https://github.com/Vaengir-Projects/rost_sessionizer
+cargo install --locked rost_sessionizer
+```
+
+Or the latest version from GitHub:
+
+```sh
+cargo install --locked --git https://github.com/Vaengir-Projects/rost_sessionizer
 ```
 
 Or from a clone:

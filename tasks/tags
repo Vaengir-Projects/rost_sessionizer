@@ -1,0 +1,16 @@
+bug             Something is broken or behaves incorrectly
+feature         A new command, option or capability
+task            Planned work that is neither a bug nor a feature
+enhancement     Improvement to an existing feature
+refactor        Internal cleanup with no behavior change
+documentation   README, usage, installation or configuration docs
+config          Configuration handling, such as SESSIONIZER_PATHS
+tmux            Session, window and layout handling
+worktree        Git worktree discovery and integration
+fzf             Picker and selection behavior
+frecency        Frecency database and ranking
+cli             Command line interface and subcommands
+testing         Tests and CI
+chore           Build, dependencies and housekeeping
+0.1.0           Released on 2026-12-04
+0.1.1           Planned for the next release

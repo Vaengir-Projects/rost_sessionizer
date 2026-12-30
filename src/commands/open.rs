@@ -221,11 +221,7 @@ fn get_worktrees(discovered_dirs: &[Dir]) -> Result<Dirs> {
                 if dir.file_name() == ".git" {
                     dirs.try_insert_dir(repo.clone());
                 } else if dir.path().join(".git").try_exists()? {
-                    let name = format!(
-                        "{}/{}",
-                        repo.path.file_name().unwrap_or_default().to_string_lossy(),
-                        dir.file_name().to_string_lossy()
-                    );
+                    let name = format!("{}/{}", repo.name, dir.file_name().to_string_lossy());
                     dirs.try_insert_dir(Dir::from((SessionName::new(&name), dir.path(), None)));
                 }
             }
@@ -480,6 +476,45 @@ mod tests {
                     .map(ToString::to_string)
                     .collect::<BTreeSet<_>>(),
                 BTreeSet::from(["project", "project/main"].map(String::from))
+            );
+        }
+
+        #[test]
+        fn worktrees_of_doubled_repos_get_parent() {
+            let tmp = TempDir::new().unwrap();
+            let work = tmp.path().join("work");
+            let personal = tmp.path().join("personal");
+            for parent in [&work, &personal] {
+                create(&parent.join("api"), Kind::RepoDir);
+                create(&parent.join("api/main"), Kind::RepoFile);
+            }
+
+            let found = get_worktrees(&discover(
+                &[
+                    Dir::configured(&work).unwrap(),
+                    Dir::configured(&personal).unwrap(),
+                ],
+                1,
+            ))
+            .unwrap();
+            assert_eq!(
+                found
+                    .keys()
+                    .map(ToString::to_string)
+                    .collect::<BTreeSet<_>>(),
+                BTreeSet::from(
+                    [
+                        "work/api",
+                        "work/api/main",
+                        "personal/api",
+                        "personal/api/main"
+                    ]
+                    .map(String::from)
+                )
+            );
+            assert_eq!(
+                found[&SessionName::new("personal/api/main")].path,
+                personal.join("api/main").canonicalize().unwrap()
             );
         }
 

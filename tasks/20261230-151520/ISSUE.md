@@ -15,3 +15,10 @@ Here `discover` had already made the two names distinct, and `get_worktrees` thr
 `paths = ["~/work", "~/personal"]`, and both contain a repo `api` with a worktree `main`. `open -s worktrees` lists
 `work/api`, `personal/api` and a single `api/main`, which points to `~/work/api/main`. `~/personal/api/main` doesn't
 show up in any search mode, because `dirs` and `repos` don't look inside repos. Only `frecency new` can reach it.
+
+# Fix
+
+`get_worktrees` now names worktrees after the entry name of their repo instead of the repo's folder. When `discover`
+puts the parent directory in front of a repo name that occurs more than once, the worktrees keep it as well:
+`work/api/main` and `personal/api/main` instead of a single `api/main`. Repos with a unique name keep their worktree
+names. `frecency add -w` still builds the name from the two folders, see #20261230-153821.

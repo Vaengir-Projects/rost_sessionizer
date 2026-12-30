@@ -479,6 +479,45 @@ mod tests {
             );
         }
 
+        #[test]
+        fn worktrees_of_doubled_repos_get_parent() {
+            let tmp = TempDir::new().unwrap();
+            let work = tmp.path().join("work");
+            let personal = tmp.path().join("personal");
+            for parent in [&work, &personal] {
+                create(&parent.join("api"), Kind::RepoDir);
+                create(&parent.join("api/main"), Kind::RepoFile);
+            }
+
+            let found = get_worktrees(&discover(
+                &[
+                    Dir::configured(&work).unwrap(),
+                    Dir::configured(&personal).unwrap(),
+                ],
+                1,
+            ))
+            .unwrap();
+            assert_eq!(
+                found
+                    .keys()
+                    .map(ToString::to_string)
+                    .collect::<BTreeSet<_>>(),
+                BTreeSet::from(
+                    [
+                        "work/api",
+                        "work/api/main",
+                        "personal/api",
+                        "personal/api/main"
+                    ]
+                    .map(String::from)
+                )
+            );
+            assert_eq!(
+                found[&SessionName::new("personal/api/main")].path,
+                personal.join("api/main").canonicalize().unwrap()
+            );
+        }
+
         #[proptest(cases = 32)]
         fn children_with_dot_git(
             #[any] project_kind: Kind,

@@ -158,7 +158,8 @@ Settings are read from `config.toml` in the config directory:
 
 Environment variables take precedence over the file. The search stops at repos and skips hidden directories, unless a
 hidden directory is configured itself. Entries are named after their directory; names that occur more than once get
-their parent directory (`work/api`, `personal/api`), worktrees are named `<repo>/<worktree>`.
+their parent directory (`work/api`, `personal/api`), worktrees are named `<repo>/<worktree>`, where `<repo>` is the
+name of the repo's entry, e.g. `api/main`, or `personal/api/main` when `api` occurs more than once.
 
 ### Layout of New Sessions
 

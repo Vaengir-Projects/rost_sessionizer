@@ -221,11 +221,7 @@ fn get_worktrees(discovered_dirs: &[Dir]) -> Result<Dirs> {
                 if dir.file_name() == ".git" {
                     dirs.try_insert_dir(repo.clone());
                 } else if dir.path().join(".git").try_exists()? {
-                    let name = format!(
-                        "{}/{}",
-                        repo.path.file_name().unwrap_or_default().to_string_lossy(),
-                        dir.file_name().to_string_lossy()
-                    );
+                    let name = format!("{}/{}", repo.name, dir.file_name().to_string_lossy());
                     dirs.try_insert_dir(Dir::from((SessionName::new(&name), dir.path(), None)));
                 }
             }
